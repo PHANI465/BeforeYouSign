@@ -1,0 +1,904 @@
+{
+  "files": [
+    {
+      "file": 1,
+      "name": "long-report.pdf",
+      "kind": "history report",
+      "problem": ""
+    }
+  ],
+  "vins": [
+    {
+      "vin": "1HGCR2F84DA000001",
+      "file": 1,
+      "page": 1,
+      "quote": "VIN: 1HGCR2F84DA000001",
+      "proof": "found"
+    }
+  ],
+  "mileage": [
+    {
+      "date": "2013-03-18",
+      "reading": 12,
+      "unit": "miles",
+      "file": 1,
+      "page": 2,
+      "quote": "03/18/2013          12             Lakeside Example Service, Dayton,       New vehicle delivered",
+      "proof": "found"
+    },
+    {
+      "date": "2013-06-20",
+      "reading": 2920,
+      "unit": "miles",
+      "file": 1,
+      "page": 2,
+      "quote": "06/20/2013          2,920          Miami Valley Example Service, Dayton,   Oil and filter change. Coolant level",
+      "proof": "found"
+    },
+    {
+      "date": "2013-10-17",
+      "reading": 5212,
+      "unit": "miles",
+      "file": 1,
+      "page": 2,
+      "quote": "10/17/2013          5,212          Lakeside Example Service, Dayton,       Oil and filter change. Four tires",
+      "proof": "found"
+    },
+    {
+      "date": "2014-01-23",
+      "reading": 7388,
+      "unit": "miles",
+      "file": 1,
+      "page": 2,
+      "quote": "01/23/2014          7,388          Buckeye Example Service, Dayton,        Safety inspection passed. Battery and",
+      "proof": "found"
+    },
+    {
+      "date": "2014-04-22",
+      "reading": 9980,
+      "unit": "miles",
+      "file": 1,
+      "page": 2,
+      "quote": "04/22/2014          9,980          Buckeye Example Service, Dayton,        Safety inspection passed. Oil and filter",
+      "proof": "found"
+    },
+    {
+      "date": "2014-08-21",
+      "reading": 12333,
+      "unit": "miles",
+      "file": 1,
+      "page": 3,
+      "quote": "08/21/2014          12,333         Buckeye Example Service, Dayton,        Oil and filter change. Four tires",
+      "proof": "found"
+    },
+    {
+      "date": "2014-12-21",
+      "reading": 15245,
+      "unit": "miles",
+      "file": 1,
+      "page": 3,
+      "quote": "12/21/2014          15,245         Buckeye Example Service, Dayton,        Battery and charging system checked.",
+      "proof": "found"
+    },
+    {
+      "date": "2015-04-20",
+      "reading": 17617,
+      "unit": "miles",
+      "file": 1,
+      "page": 3,
+      "quote": "04/20/2015          17,617         Lakeside Example Service, Dayton,       Safety inspection passed. Tires rotated,",
+      "proof": "found"
+    },
+    {
+      "date": "2015-08-17",
+      "reading": 19958,
+      "unit": "miles",
+      "file": 1,
+      "page": 3,
+      "quote": "08/17/2015          19,958         Miami Valley Example Service, Dayton,   Four tires mounted and balanced.",
+      "proof": "found"
+    },
+    {
+      "date": "2015-11-21",
+      "reading": 22269,
+      "unit": "miles",
+      "file": 1,
+      "page": 3,
+      "quote": "11/21/2015          22,269         Miami Valley Example Service, Dayton,   Battery and charging system checked.",
+      "proof": "found"
+    },
+    {
+      "date": "2016-02-20",
+      "reading": 25490,
+      "unit": "miles",
+      "file": 1,
+      "page": 4,
+      "quote": "02/20/2016          25,490         Miami Valley Example Service, Dayton,   Tires rotated, brakes checked. Four",
+      "proof": "found"
+    },
+    {
+      "date": "2016-05-18",
+      "reading": 28857,
+      "unit": "miles",
+      "file": 1,
+      "page": 4,
+      "quote": "05/18/2016          28,857         Buckeye Example Service, Dayton,        Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2016-09-14",
+      "reading": 31832,
+      "unit": "miles",
+      "file": 1,
+      "page": 4,
+      "quote": "09/14/2016          31,832         Lakeside Example Service, Dayton,       Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2017-01-06",
+      "reading": 34672,
+      "unit": "miles",
+      "file": 1,
+      "page": 4,
+      "quote": "01/06/2017          34,672         Lakeside Example Service, Dayton,       Battery and charging system checked.",
+      "proof": "found"
+    },
+    {
+      "date": "2017-04-12",
+      "reading": 37271,
+      "unit": "miles",
+      "file": 1,
+      "page": 4,
+      "quote": "04/12/2017          37,271         Buckeye Example Service, Dayton,        Four tires mounted and balanced.",
+      "proof": "found"
+    },
+    {
+      "date": "2017-08-06",
+      "reading": 40074,
+      "unit": "miles",
+      "file": 1,
+      "page": 5,
+      "quote": "08/06/2017          40,074         Miami Valley Example Service, Dayton,   Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2017-12-07",
+      "reading": 42323,
+      "unit": "miles",
+      "file": 1,
+      "page": 5,
+      "quote": "12/07/2017          42,323         Buckeye Example Service, Dayton,        Safety inspection passed. Tires rotated,",
+      "proof": "found"
+    },
+    {
+      "date": "2018-03-23",
+      "reading": 44734,
+      "unit": "miles",
+      "file": 1,
+      "page": 5,
+      "quote": "03/23/2018          44,734         Lakeside Example Service, Dayton,       Safety inspection passed. Oil and filter",
+      "proof": "found"
+    },
+    {
+      "date": "2018-06-20",
+      "reading": 47976,
+      "unit": "miles",
+      "file": 1,
+      "page": 5,
+      "quote": "06/20/2018          47,976         Miami Valley Example Service, Dayton,   Emissions inspection passed. Cabin air",
+      "proof": "found"
+    },
+    {
+      "date": "2018-10-05",
+      "reading": 51293,
+      "unit": "miles",
+      "file": 1,
+      "page": 5,
+      "quote": "10/05/2018          51,293         Lakeside Example Service, Dayton,       Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2019-01-03",
+      "reading": 53945,
+      "unit": "miles",
+      "file": 1,
+      "page": 6,
+      "quote": "01/03/2019          53,945         Lakeside Example Service, Dayton,       Tires rotated, brakes checked. Oil and",
+      "proof": "found"
+    },
+    {
+      "date": "2019-04-17",
+      "reading": 57370,
+      "unit": "miles",
+      "file": 1,
+      "page": 6,
+      "quote": "04/17/2019          57,370         Miami Valley Example Service, Dayton,   Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2019-08-04",
+      "reading": 60839,
+      "unit": "miles",
+      "file": 1,
+      "page": 6,
+      "quote": "08/04/2019          60,839         Lakeside Example Service, Dayton,       Oil and filter change. Battery and",
+      "proof": "found"
+    },
+    {
+      "date": "2019-11-19",
+      "reading": 63283,
+      "unit": "miles",
+      "file": 1,
+      "page": 6,
+      "quote": "11/19/2019          63,283         Miami Valley Example Service, Dayton,   Tires rotated, brakes checked. Battery",
+      "proof": "found"
+    },
+    {
+      "date": "2020-02-15",
+      "reading": 65829,
+      "unit": "miles",
+      "file": 1,
+      "page": 6,
+      "quote": "02/15/2020          65,829         Lakeside Example Service, Dayton,       Cabin air filter replaced. Emissions",
+      "proof": "found"
+    },
+    {
+      "date": "2020-05-25",
+      "reading": 68743,
+      "unit": "miles",
+      "file": 1,
+      "page": 7,
+      "quote": "05/25/2020          68,743         Lakeside Example Service, Dayton,       Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2020-08-28",
+      "reading": 71762,
+      "unit": "miles",
+      "file": 1,
+      "page": 7,
+      "quote": "08/28/2020          71,762         Lakeside Example Service, Dayton,       Four tires mounted and balanced. Tires",
+      "proof": "found"
+    },
+    {
+      "date": "2020-12-18",
+      "reading": 74988,
+      "unit": "miles",
+      "file": 1,
+      "page": 7,
+      "quote": "12/18/2020          74,988         Lakeside Example Service, Dayton,       Safety inspection passed. Cabin air",
+      "proof": "found"
+    },
+    {
+      "date": "2021-04-06",
+      "reading": 77560,
+      "unit": "miles",
+      "file": 1,
+      "page": 7,
+      "quote": "04/06/2021          77,560         Buckeye Example Service, Dayton,        Tires rotated, brakes checked. Coolant",
+      "proof": "found"
+    },
+    {
+      "date": "2021-07-09",
+      "reading": 80135,
+      "unit": "miles",
+      "file": 1,
+      "page": 7,
+      "quote": "07/09/2021          80,135         Miami Valley Example Service, Dayton,   Battery and charging system checked.",
+      "proof": "found"
+    },
+    {
+      "date": "2021-11-02",
+      "reading": 83441,
+      "unit": "miles",
+      "file": 1,
+      "page": 8,
+      "quote": "11/02/2021          83,441         Buckeye Example Service, Dayton,        Four tires mounted and balanced.",
+      "proof": "found"
+    },
+    {
+      "date": "2022-01-26",
+      "reading": 85839,
+      "unit": "miles",
+      "file": 1,
+      "page": 8,
+      "quote": "01/26/2022          85,839         Lakeside Example Service, Dayton,       Emissions inspection passed. Four tires",
+      "proof": "found"
+    },
+    {
+      "date": "2022-05-27",
+      "reading": 88591,
+      "unit": "miles",
+      "file": 1,
+      "page": 8,
+      "quote": "05/27/2022          88,591         Buckeye Example Service, Dayton,        Oil and filter change. Battery and",
+      "proof": "found"
+    },
+    {
+      "date": "2022-09-24",
+      "reading": 91494,
+      "unit": "miles",
+      "file": 1,
+      "page": 8,
+      "quote": "09/24/2022          91,494         Lakeside Example Service, Dayton,       Safety inspection passed. Battery and",
+      "proof": "found"
+    },
+    {
+      "date": "2022-12-24",
+      "reading": 63580,
+      "unit": "miles",
+      "file": 1,
+      "page": 8,
+      "quote": "12/24/2022          63,580         Miami Valley Example Service, Dayton,   Safety inspection passed. Oil and filter",
+      "proof": "found"
+    },
+    {
+      "date": "2023-03-31",
+      "reading": 65817,
+      "unit": "miles",
+      "file": 1,
+      "page": 9,
+      "quote": "03/31/2023          65,817         Buckeye Example Service, Dayton,        Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2023-07-01",
+      "reading": 68613,
+      "unit": "miles",
+      "file": 1,
+      "page": 9,
+      "quote": "07/01/2023          68,613         Miami Valley Example Service, Dayton,   Oil and filter change. Coolant level",
+      "proof": "found"
+    },
+    {
+      "date": "2023-09-24",
+      "reading": 71873,
+      "unit": "miles",
+      "file": 1,
+      "page": 9,
+      "quote": "09/24/2023          71,873         Buckeye Example Service, Dayton,        Tires rotated, brakes checked. Cabin air",
+      "proof": "found"
+    },
+    {
+      "date": "2024-01-26",
+      "reading": 74025,
+      "unit": "miles",
+      "file": 1,
+      "page": 9,
+      "quote": "01/26/2024          74,025         Buckeye Example Service, Dayton,        Battery and charging system checked.",
+      "proof": "found"
+    },
+    {
+      "date": "2024-05-14",
+      "reading": 76429,
+      "unit": "miles",
+      "file": 1,
+      "page": 9,
+      "quote": "05/14/2024          76,429         Miami Valley Example Service, Dayton,   Four tires mounted and balanced.",
+      "proof": "found"
+    },
+    {
+      "date": "2024-09-14",
+      "reading": 79274,
+      "unit": "miles",
+      "file": 1,
+      "page": 10,
+      "quote": "09/14/2024          79,274         Lakeside Example Service, Dayton,       Tires rotated, brakes checked. Oil and",
+      "proof": "found"
+    },
+    {
+      "date": "2025-01-08",
+      "reading": 82328,
+      "unit": "miles",
+      "file": 1,
+      "page": 10,
+      "quote": "01/08/2025          82,328         Lakeside Example Service, Dayton,       Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2025-04-08",
+      "reading": 84723,
+      "unit": "miles",
+      "file": 1,
+      "page": 10,
+      "quote": "04/08/2025          84,723         Buckeye Example Service, Dayton,        Emissions inspection passed. Coolant",
+      "proof": "found"
+    },
+    {
+      "date": "2025-07-18",
+      "reading": 87803,
+      "unit": "miles",
+      "file": 1,
+      "page": 10,
+      "quote": "07/18/2025          87,803         Miami Valley Example Service, Dayton,   Cabin air filter replaced. Four tires",
+      "proof": "found"
+    },
+    {
+      "date": "2025-10-12",
+      "reading": 90323,
+      "unit": "miles",
+      "file": 1,
+      "page": 10,
+      "quote": "10/12/2025          90,323         Miami Valley Example Service, Dayton,   Emissions inspection passed. Tires",
+      "proof": "found"
+    },
+    {
+      "date": "2026-02-08",
+      "reading": 92478,
+      "unit": "miles",
+      "file": 1,
+      "page": 11,
+      "quote": "02/08/2026          92,478         Miami Valley Example Service, Dayton,   Four tires mounted and balanced.",
+      "proof": "found"
+    }
+  ],
+  "titles": [
+    {
+      "kind": "clean",
+      "date": "2013-04-02",
+      "state": "Ohio",
+      "file": 1,
+      "page": 12,
+      "quote": "04/02/2013                Ohio                             Title issued, no brands",
+      "proof": "found"
+    },
+    {
+      "kind": "salvage",
+      "date": "2020-12-11",
+      "state": "Ohio",
+      "file": 1,
+      "page": 12,
+      "quote": "12/11/2020                Ohio                             SALVAGE title issued",
+      "proof": "found"
+    },
+    {
+      "kind": "clean",
+      "date": "2021-03-05",
+      "state": "Kentucky",
+      "file": 1,
+      "page": 12,
+      "quote": "03/05/2021                Kentucky                         Title issued, no brands",
+      "proof": "found"
+    }
+  ],
+  "accidents": [
+    {
+      "date": "2020-10-02",
+      "severity": "not said",
+      "what": "Damage to rear and left side. Vehicle not drivable and towed. Airbags deployed.",
+      "file": 1,
+      "page": 7,
+      "quote": "10/02/2020: Damage to rear and left side. Vehicle not drivable and towed. Airbags deployed.",
+      "proof": "found"
+    }
+  ],
+  "repairs": [
+    {
+      "date": "2013-03-18",
+      "part": "other",
+      "what": "New vehicle delivered",
+      "file": 1,
+      "page": 2,
+      "quote": "03/18/2013          12             Lakeside Example Service, Dayton,       New vehicle delivered",
+      "proof": "found"
+    },
+    {
+      "date": "2013-06-20",
+      "part": "oil change",
+      "what": "Oil and filter change. Coolant level checked, wiper blades replaced.",
+      "file": 1,
+      "page": 2,
+      "quote": "06/20/2013          2,920          Miami Valley Example Service, Dayton,   Oil and filter change. Coolant level",
+      "proof": "found"
+    },
+    {
+      "date": "2013-10-17",
+      "part": "oil change",
+      "what": "Oil and filter change. Four tires mounted and balanced.",
+      "file": 1,
+      "page": 2,
+      "quote": "10/17/2013          5,212          Lakeside Example Service, Dayton,       Oil and filter change. Four tires",
+      "proof": "found"
+    },
+    {
+      "date": "2014-01-23",
+      "part": "electrical",
+      "what": "Safety inspection passed. Battery and charging system checked.",
+      "file": 1,
+      "page": 2,
+      "quote": "01/23/2014          7,388          Buckeye Example Service, Dayton,        Safety inspection passed. Battery and",
+      "proof": "found"
+    },
+    {
+      "date": "2014-04-22",
+      "part": "oil change",
+      "what": "Safety inspection passed. Oil and filter change.",
+      "file": 1,
+      "page": 2,
+      "quote": "04/22/2014          9,980          Buckeye Example Service, Dayton,        Safety inspection passed. Oil and filter",
+      "proof": "found"
+    },
+    {
+      "date": "2014-08-21",
+      "part": "oil change",
+      "what": "Oil and filter change. Four tires mounted and balanced.",
+      "file": 1,
+      "page": 3,
+      "quote": "08/21/2014          12,333         Buckeye Example Service, Dayton,        Oil and filter change. Four tires",
+      "proof": "found"
+    },
+    {
+      "date": "2014-12-21",
+      "part": "oil change",
+      "what": "Battery and charging system checked. Oil and filter change.",
+      "file": 1,
+      "page": 3,
+      "quote": "12/21/2014          15,245         Buckeye Example Service, Dayton,        Battery and charging system checked.",
+      "proof": "found"
+    },
+    {
+      "date": "2015-04-20",
+      "part": "brakes",
+      "what": "Safety inspection passed. Tires rotated, brakes checked.",
+      "file": 1,
+      "page": 3,
+      "quote": "04/20/2015          17,617         Lakeside Example Service, Dayton,       Safety inspection passed. Tires rotated,",
+      "proof": "found"
+    },
+    {
+      "date": "2015-08-17",
+      "part": "tires",
+      "what": "Four tires mounted and balanced. Coolant level checked, wiper blades replaced.",
+      "file": 1,
+      "page": 3,
+      "quote": "08/17/2015          19,958         Miami Valley Example Service, Dayton,   Four tires mounted and balanced.",
+      "proof": "found"
+    },
+    {
+      "date": "2015-11-21",
+      "part": "electrical",
+      "what": "Battery and charging system checked. Cabin air filter replaced.",
+      "file": 1,
+      "page": 3,
+      "quote": "11/21/2015          22,269         Miami Valley Example Service, Dayton,   Battery and charging system checked.",
+      "proof": "found"
+    },
+    {
+      "date": "2016-02-20",
+      "part": "tires",
+      "what": "Tires rotated, brakes checked. Four tires mounted and balanced.",
+      "file": 1,
+      "page": 4,
+      "quote": "02/20/2016          25,490         Miami Valley Example Service, Dayton,   Tires rotated, brakes checked. Four",
+      "proof": "found"
+    },
+    {
+      "date": "2016-05-18",
+      "part": "other",
+      "what": "Coolant level checked, wiper blades replaced. Emissions inspection passed.",
+      "file": 1,
+      "page": 4,
+      "quote": "05/18/2016          28,857         Buckeye Example Service, Dayton,        Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2016-09-14",
+      "part": "tires",
+      "what": "Coolant level checked, wiper blades replaced. Four tires mounted and balanced.",
+      "file": 1,
+      "page": 4,
+      "quote": "09/14/2016          31,832         Lakeside Example Service, Dayton,       Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2017-01-06",
+      "part": "electrical",
+      "what": "Battery and charging system checked. Safety inspection passed.",
+      "file": 1,
+      "page": 4,
+      "quote": "01/06/2017          34,672         Lakeside Example Service, Dayton,       Battery and charging system checked.",
+      "proof": "found"
+    },
+    {
+      "date": "2017-04-12",
+      "part": "tires",
+      "what": "Four tires mounted and balanced. Coolant level checked, wiper blades replaced.",
+      "file": 1,
+      "page": 4,
+      "quote": "04/12/2017          37,271         Buckeye Example Service, Dayton,        Four tires mounted and balanced.",
+      "proof": "found"
+    },
+    {
+      "date": "2017-08-06",
+      "part": "other",
+      "what": "Coolant level checked, wiper blades replaced. Cabin air filter replaced.",
+      "file": 1,
+      "page": 5,
+      "quote": "08/06/2017          40,074         Miami Valley Example Service, Dayton,   Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2017-12-07",
+      "part": "brakes",
+      "what": "Safety inspection passed. Tires rotated, brakes checked.",
+      "file": 1,
+      "page": 5,
+      "quote": "12/07/2017          42,323         Buckeye Example Service, Dayton,        Safety inspection passed. Tires rotated,",
+      "proof": "found"
+    },
+    {
+      "date": "2018-03-23",
+      "part": "oil change",
+      "what": "Safety inspection passed. Oil and filter change.",
+      "file": 1,
+      "page": 5,
+      "quote": "03/23/2018          44,734         Lakeside Example Service, Dayton,       Safety inspection passed. Oil and filter",
+      "proof": "found"
+    },
+    {
+      "date": "2018-06-20",
+      "part": "other",
+      "what": "Emissions inspection passed. Cabin air filter replaced.",
+      "file": 1,
+      "page": 5,
+      "quote": "06/20/2018          47,976         Miami Valley Example Service, Dayton,   Emissions inspection passed. Cabin air",
+      "proof": "found"
+    },
+    {
+      "date": "2018-10-05",
+      "part": "oil change",
+      "what": "Coolant level checked, wiper blades replaced. Oil and filter change.",
+      "file": 1,
+      "page": 5,
+      "quote": "10/05/2018          51,293         Lakeside Example Service, Dayton,       Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2019-01-03",
+      "part": "oil change",
+      "what": "Tires rotated, brakes checked. Oil and filter change.",
+      "file": 1,
+      "page": 6,
+      "quote": "01/03/2019          53,945         Lakeside Example Service, Dayton,       Tires rotated, brakes checked. Oil and",
+      "proof": "found"
+    },
+    {
+      "date": "2019-04-17",
+      "part": "other",
+      "what": "Coolant level checked, wiper blades replaced. Cabin air filter replaced.",
+      "file": 1,
+      "page": 6,
+      "quote": "04/17/2019          57,370         Miami Valley Example Service, Dayton,   Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2019-08-04",
+      "part": "oil change",
+      "what": "Oil and filter change. Battery and charging system checked.",
+      "file": 1,
+      "page": 6,
+      "quote": "08/04/2019          60,839         Lakeside Example Service, Dayton,       Oil and filter change. Battery and",
+      "proof": "found"
+    },
+    {
+      "date": "2019-11-19",
+      "part": "electrical",
+      "what": "Tires rotated, brakes checked. Battery and charging system checked.",
+      "file": 1,
+      "page": 6,
+      "quote": "11/19/2019          63,283         Miami Valley Example Service, Dayton,   Tires rotated, brakes checked. Battery",
+      "proof": "found"
+    },
+    {
+      "date": "2020-02-15",
+      "part": "other",
+      "what": "Cabin air filter replaced. Emissions inspection passed.",
+      "file": 1,
+      "page": 6,
+      "quote": "02/15/2020          65,829         Lakeside Example Service, Dayton,       Cabin air filter replaced. Emissions",
+      "proof": "found"
+    },
+    {
+      "date": "2020-05-25",
+      "part": "oil change",
+      "what": "Coolant level checked, wiper blades replaced. Oil and filter change.",
+      "file": 1,
+      "page": 7,
+      "quote": "05/25/2020          68,743         Lakeside Example Service, Dayton,       Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2020-08-28",
+      "part": "tires",
+      "what": "Four tires mounted and balanced. Tires rotated, brakes checked.",
+      "file": 1,
+      "page": 7,
+      "quote": "08/28/2020          71,762         Lakeside Example Service, Dayton,       Four tires mounted and balanced. Tires",
+      "proof": "found"
+    },
+    {
+      "date": "2020-12-18",
+      "part": "other",
+      "what": "Safety inspection passed. Cabin air filter replaced.",
+      "file": 1,
+      "page": 7,
+      "quote": "12/18/2020          74,988         Lakeside Example Service, Dayton,       Safety inspection passed. Cabin air",
+      "proof": "found"
+    },
+    {
+      "date": "2021-04-06",
+      "part": "brakes",
+      "what": "Tires rotated, brakes checked. Coolant level checked, wiper blades replaced.",
+      "file": 1,
+      "page": 7,
+      "quote": "04/06/2021          77,560         Buckeye Example Service, Dayton,        Tires rotated, brakes checked. Coolant",
+      "proof": "found"
+    },
+    {
+      "date": "2021-07-09",
+      "part": "oil change",
+      "what": "Battery and charging system checked. Oil and filter change.",
+      "file": 1,
+      "page": 7,
+      "quote": "07/09/2021          80,135         Miami Valley Example Service, Dayton,   Battery and charging system checked.",
+      "proof": "found"
+    },
+    {
+      "date": "2021-11-02",
+      "part": "tires",
+      "what": "Four tires mounted and balanced. Cabin air filter replaced.",
+      "file": 1,
+      "page": 8,
+      "quote": "11/02/2021          83,441         Buckeye Example Service, Dayton,        Four tires mounted and balanced.",
+      "proof": "found"
+    },
+    {
+      "date": "2022-01-26",
+      "part": "tires",
+      "what": "Emissions inspection passed. Four tires mounted and balanced.",
+      "file": 1,
+      "page": 8,
+      "quote": "01/26/2022          85,839         Lakeside Example Service, Dayton,       Emissions inspection passed. Four tires",
+      "proof": "found"
+    },
+    {
+      "date": "2022-05-27",
+      "part": "oil change",
+      "what": "Oil and filter change. Battery and charging system checked.",
+      "file": 1,
+      "page": 8,
+      "quote": "05/27/2022          88,591         Buckeye Example Service, Dayton,        Oil and filter change. Battery and",
+      "proof": "found"
+    },
+    {
+      "date": "2022-09-24",
+      "part": "electrical",
+      "what": "Safety inspection passed. Battery and charging system checked.",
+      "file": 1,
+      "page": 8,
+      "quote": "09/24/2022          91,494         Lakeside Example Service, Dayton,       Safety inspection passed. Battery and",
+      "proof": "found"
+    },
+    {
+      "date": "2022-12-24",
+      "part": "oil change",
+      "what": "Safety inspection passed. Oil and filter change.",
+      "file": 1,
+      "page": 8,
+      "quote": "12/24/2022          63,580         Miami Valley Example Service, Dayton,   Safety inspection passed. Oil and filter",
+      "proof": "found"
+    },
+    {
+      "date": "2023-03-31",
+      "part": "brakes",
+      "what": "Coolant level checked, wiper blades replaced. Tires rotated, brakes checked.",
+      "file": 1,
+      "page": 9,
+      "quote": "03/31/2023          65,817         Buckeye Example Service, Dayton,        Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2023-07-01",
+      "part": "oil change",
+      "what": "Oil and filter change. Coolant level checked, wiper blades replaced.",
+      "file": 1,
+      "page": 9,
+      "quote": "07/01/2023          68,613         Miami Valley Example Service, Dayton,   Oil and filter change. Coolant level",
+      "proof": "found"
+    },
+    {
+      "date": "2023-09-24",
+      "part": "brakes",
+      "what": "Tires rotated, brakes checked. Cabin air filter replaced.",
+      "file": 1,
+      "page": 9,
+      "quote": "09/24/2023          71,873         Buckeye Example Service, Dayton,        Tires rotated, brakes checked. Cabin air",
+      "proof": "found"
+    },
+    {
+      "date": "2024-01-26",
+      "part": "tires",
+      "what": "Battery and charging system checked. Four tires mounted and balanced.",
+      "file": 1,
+      "page": 9,
+      "quote": "01/26/2024          74,025         Buckeye Example Service, Dayton,        Battery and charging system checked.",
+      "proof": "found"
+    },
+    {
+      "date": "2024-05-14",
+      "part": "tires",
+      "what": "Four tires mounted and balanced. Cabin air filter replaced.",
+      "file": 1,
+      "page": 9,
+      "quote": "05/14/2024          76,429         Miami Valley Example Service, Dayton,   Four tires mounted and balanced.",
+      "proof": "found"
+    },
+    {
+      "date": "2024-09-14",
+      "part": "oil change",
+      "what": "Tires rotated, brakes checked. Oil and filter change.",
+      "file": 1,
+      "page": 10,
+      "quote": "09/14/2024          79,274         Lakeside Example Service, Dayton,       Tires rotated, brakes checked. Oil and",
+      "proof": "found"
+    },
+    {
+      "date": "2025-01-08",
+      "part": "other",
+      "what": "Coolant level checked, wiper blades replaced. Cabin air filter replaced.",
+      "file": 1,
+      "page": 10,
+      "quote": "01/08/2025          82,328         Lakeside Example Service, Dayton,       Coolant level checked, wiper blades",
+      "proof": "found"
+    },
+    {
+      "date": "2025-04-08",
+      "part": "other",
+      "what": "Emissions inspection passed. Coolant level checked, wiper blades replaced.",
+      "file": 1,
+      "page": 10,
+      "quote": "04/08/2025          84,723         Buckeye Example Service, Dayton,        Emissions inspection passed. Coolant",
+      "proof": "found"
+    },
+    {
+      "date": "2025-07-18",
+      "part": "tires",
+      "what": "Cabin air filter replaced. Four tires mounted and balanced.",
+      "file": 1,
+      "page": 10,
+      "quote": "07/18/2025          87,803         Miami Valley Example Service, Dayton,   Cabin air filter replaced. Four tires",
+      "proof": "found"
+    },
+    {
+      "date": "2025-10-12",
+      "part": "brakes",
+      "what": "Emissions inspection passed. Tires rotated, brakes checked.",
+      "file": 1,
+      "page": 10,
+      "quote": "10/12/2025          90,323         Miami Valley Example Service, Dayton,   Emissions inspection passed. Tires",
+      "proof": "found"
+    },
+    {
+      "date": "2026-02-08",
+      "part": "tires",
+      "what": "Four tires mounted and balanced. Emissions inspection passed.",
+      "file": 1,
+      "page": 11,
+      "quote": "02/08/2026          92,478         Miami Valley Example Service, Dayton,   Four tires mounted and balanced.",
+      "proof": "found"
+    }
+  ],
+  "problems": [],
+  "warranty": [],
+  "claims": [],
+  "price": [],
+  "owners": [
+    {
+      "count": 2,
+      "file": 1,
+      "page": 1,
+      "quote": "Owners on record: 2",
+      "proof": "found"
+    }
+  ]
+}

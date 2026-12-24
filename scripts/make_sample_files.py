@@ -5,6 +5,7 @@
 
 Each folder also gets expected.json: what a careful reader should find in it.
 """
+import datetime
 import io
 import json
 import random
@@ -13,7 +14,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
+from reportlab.lib.pdfencrypt import StandardEncryption
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 ROOT = Path(__file__).resolve().parent.parent / "samples"
@@ -176,7 +180,56 @@ VIN {" ".join([vin[:3], vin[3:9], vin[9:]])}
     pdf(path / "lunch-menu.pdf", ["# Lunch menu", "Tomato soup $6", "Grilled cheese $8", "Lemonade $3"])
 
 
+def long():
+    """Forty-six visits over nine pages of tables, whose cells wrap. The bad news is deep inside."""
+    vin = "1HGCR2F84DA000001"
+    work = ["Oil and filter change", "Tires rotated, brakes checked", "Cabin air filter replaced", "Battery and charging system checked", "Four tires mounted and balanced", "Emissions inspection passed", "Safety inspection passed", "Coolant level checked, wiper blades replaced"]
+    random.seed(7)
+    day, miles, rows, readings = datetime.date(2013, 3, 18), 12, [], []
+    for visit in range(46):
+        shop = random.choice(["Buckeye", "Lakeside", "Miami Valley"])
+        rows.append([day.strftime("%m/%d/%Y"), f"{miles:,}", f"{shop} Example Service, Dayton, Ohio. 937-555-01{visit:02d}", "New vehicle delivered" if visit == 0 else ". ".join(random.sample(work, 2)) + "."])
+        readings.append([day.isoformat(), miles])
+        day += datetime.timedelta(days=random.randint(85, 125))
+        miles += random.randint(2100, 3500) - (31000 if visit == 33 else 0)
+    path = folder("long", {
+        "vins": [vin], "mileage": readings, "titles": ["salvage"], "accidents": 1, "warranty": [], "price": None, "owners": 2, "problems": [], "claims": [],
+        "note": "Thirteen pages. The mileage goes down in December 2022, after 33 ordinary visits.",
+    })
+    terms = [
+        "Accident or damage indicator: a record from a police department, insurer, repairer or auction that says a vehicle was damaged. Not every accident is reported, and a report without one does not mean none happened.",
+        "Salvage title: issued when an insurer or owner declares a vehicle a total loss. Rules differ by state.",
+        "Open recall: a safety recall with no record that the repair was done. Your dealer can check it for free.",
+        "Odometer check: readings are compared in date order. A lower later reading can point to a rollback or a typing mistake.",
+        "Lien: a lender may have a legal claim on the vehicle until a loan is paid.",
+    ]
+    parts = ["# Vehicle history report", f"VIN: {vin}", "2013 Honda Accord EX-L", "Owners on record: 2", "This report lists what was sent to us by the date it was printed.", *terms, "break"]
+    for start in range(0, 46, 5):
+        parts += [f"## Detailed history, part {start // 5 + 1}", ([["Date", "Miles", "Source", "Record"], *rows[start:start + 5]], [70, 55, 190, 189])]
+        if start == 25:
+            parts += ["## Damage reported", "10/02/2020: Damage to rear and left side. Vehicle not drivable and towed. Airbags deployed."]
+        parts += [*terms[:3], "break"]
+    titles = [["04/02/2013", "Ohio", "Title issued, no brands"], ["12/11/2020", "Ohio", "SALVAGE title issued"], ["03/05/2021", "Kentucky", "Title issued, no brands"]]
+    pdf(path / "long-report.pdf", [*parts, "## Title records", ([["Date", "State", "Record"], *titles], [90, 120, 294]), *terms * 3, "break", "# Glossary", *terms * 4])
+
+
+def odd():
+    """Files that only the tests need."""
+    path = ROOT.parent / "test" / "files"
+    path.mkdir(exist_ok=True)
+    scan = photo([("Garage Exemple, Montreal", 46), ("Made-up sample. Not a real business.", 24), ("Odometer: 135,000 km", 38)])
+    page = Canvas(str(path / "stamped-scan.pdf"), pagesize=letter, invariant=1)
+    page.drawImage(ImageReader(scan.convert("L").resize((612, 452))), 0, 100, 612, 600)
+    page.drawString(20, 12, "Scanned with ExampleScanner")
+    page.save()
+    page = Canvas(str(path / "locked.pdf"), pagesize=letter, encrypt=StandardEncryption("secret"))
+    page.drawString(72, 700, "Made-up sample for testing.")
+    page.save()
+
+
 if __name__ == "__main__":
     troubled()
     honest()
     tricky()
+    long()
+    odd()

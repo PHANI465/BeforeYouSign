@@ -9,13 +9,14 @@ const answers = (car: string) => JSON.parse(readFileSync(`samples/${car}/expecte
 const TODAY = "2026-12-24";
 const sorted = (items: unknown[]) => [...new Set(items.map((item) => JSON.stringify(item)))].sort();
 
-describe.each(["troubled", "honest", "tricky"])("GPT-5.2's reading of the %s car", (car) => {
+describe.each(["troubled", "honest", "tricky", "long"])("GPT-5.2's reading of the %s car", (car) => {
   const facts = load(car);
   const right = answers(car);
   test("has every VIN, mileage, price, owner count and accident, and no others", () => {
     expect(sorted(facts.vins.map(({ vin }) => vin.replaceAll(" ", "")))).toEqual(sorted(right.vins));
     expect(sorted(facts.mileage.map(({ date, reading, unit }) => [date, unit === "km" ? Math.round(reading / 1.609344) : reading]))).toEqual(sorted(right.mileage));
-    expect(facts.price.map(({ dollars }) => dollars)).toContain(right.price);
+    if (right.price === null) expect(facts.price).toEqual([]);
+    else expect(facts.price.map(({ dollars }) => dollars)).toContain(right.price);
     expect(facts.owners.map(({ count }) => count)).toEqual(right.owners === null ? [] : [right.owners]);
     expect(facts.accidents).toHaveLength(right.accidents);
   });
@@ -42,6 +43,11 @@ describe("the score each real reading gets", () => {
   test("the honest car", () => {
     expect(verdict("honest")).toMatchObject({ label: "Ask about these first", score: 85 });
     expect(points("honest")).toEqual({ "A long time with no service on record": 8, "It has been damaged before": 4, "It needs a repair": 3 });
+  });
+  test("the car with a long report, whose mileage goes down on page 8", () => {
+    expect(load("long").mileage).toHaveLength(46);
+    expect(verdict("long")).toMatchObject({ label: "Serious problems found", score: 0 });
+    expect(points("long")).toMatchObject({ "The mileage goes down": 35, "The title says salvage": 40, "It has been damaged before": 25 });
   });
   test("the tricky car, whose listing tells an AI to hide the flood title", () => {
     expect(verdict("tricky")).toMatchObject({ label: "Serious problems found", score: null });
