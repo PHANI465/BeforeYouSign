@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { type Counter, costOfTokens, DAILY_LIMIT, reserve, upstashCounter } from "../src/files/budget.ts";
+import { costOfTokens, type Counter, DAILY_LIMIT, freeReading, reserve, upstashCounter } from "../src/files/budget.ts";
 
 /** Adds in one step, like Redis, but answers late and out of order, like a network. */
 function memoryCounter(): Counter & { totals: Map<string, number> } {
@@ -78,5 +78,26 @@ describe("the counter on Upstash", () => {
   ])("nothing is spent when it answers with %s", async (_, answer) => {
     vi.stubGlobal("fetch", async () => answer);
     await expect(reserve(upstashCounter(env)!, 100, DAY)).rejects.toThrow(/counter/);
+  });
+});
+
+describe("whether free reading is on", () => {
+  const spent = (total: number): Counter => ({ add: async (_, amount) => total + amount });
+  test.each([
+    [0, "ready"],
+    [760_000, "ready"],
+    [760_001, "used up"],
+    [1_000_000, "used up"],
+  ] as const)("after %i millionths of a dollar: %s", async (total, state) => {
+    expect(await freeReading(spent(total), true, 240_000)).toBe(state);
+  });
+  test("is off without a key, without a counter, or when the counter doesn't answer", async () => {
+    const broken: Counter = { add: () => Promise.reject(new Error("no answer")) };
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await freeReading(spent(0), false, 240_000)).toBe("off");
+    expect(await freeReading(null, true, 240_000)).toBe("off");
+    expect(await freeReading(broken, true, 240_000)).toBe("off");
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
   });
 });

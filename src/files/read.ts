@@ -8,6 +8,8 @@ import { FileProblem, type OpenedFile } from "./open.ts";
 export const MODEL: Model = "claude-opus-5-6";
 /** Room for Claude's thinking and about 60 facts. */
 const MAX_OUTPUT = 12_000;
+/** What even the shortest read sets aside. */
+export const LEAST_HOLD = costOfTokens(MODEL, 0, MAX_OUTPUT);
 /** Longer than any set of files a person would bring for one car. It also bounds what one read can cost. */
 const MAX_INPUT = 100_000;
 

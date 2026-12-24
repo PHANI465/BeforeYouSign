@@ -639,6 +639,11 @@ nav a[aria-current] {
   margin-top: 1rem;
 }
 
+.free-note {
+  margin-top: 0.9rem;
+  font-weight: 600;
+}
+
 .files-hint {
   margin-top: 0.9rem;
 }
