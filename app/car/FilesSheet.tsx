@@ -1,0 +1,165 @@
+"use client";
+
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import type { CheckedFacts } from "../../src/files/facts.ts";
+import { MAX_BYTES, MAX_FILES } from "../../src/files/open.ts";
+import type { FilesAnswer } from "../api/files/route.ts";
+
+/** Phone photos are far bigger than Claude needs, and too big to send. */
+const LONGEST_SIDE = 1568;
+
+async function shrink(file: File): Promise<File> {
+  if (!file.type.startsWith("image/")) return file;
+  const picture = await createImageBitmap(file).catch(() => null);
+  if (!picture) return file;
+  const scale = Math.min(1, LONGEST_SIDE / Math.max(picture.width, picture.height));
+  if (scale === 1 && file.size < 1_000_000 && /jpeg|png|webp/.test(file.type)) return file;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(picture.width * scale);
+  canvas.height = Math.round(picture.height * scale);
+  canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const smaller = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+  return smaller ? new File([smaller], file.name, { type: "image/jpeg" }) : file;
+}
+
+async function readFree(files: File[]): Promise<FilesAnswer> {
+  const form = new FormData();
+  for (const file of files) form.append("file", file);
+  try {
+    const response = await fetch("/api/files", { method: "POST", body: form });
+    if (response.status === 413) return { ok: false, problem: "Those files are too big together. Send 4 MB at most." };
+    return (await response.json()) as FilesAnswer;
+  } catch {
+    return { ok: false, problem: "The files didn't go through. Check your connection and try again." };
+  }
+}
+
+/** Reads the files from this browser, so the key never reaches this site's server. */
+async function readWithOwnKey(files: File[], apiKey: string): Promise<FilesAnswer> {
+  const [{ default: Anthropic }, { openFiles }, { explain, readFiles }] = await Promise.all([import("@anthropic-ai/sdk"), import("../../src/files/open.ts"), import("../../src/files/read.ts")]);
+  try {
+    const opened = await openFiles(await Promise.all(files.map(async (file) => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) }))));
+    return { ok: true, facts: await readFiles(new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 0 }), opened) };
+  } catch (error) {
+    return { ok: false, problem: explain(error, true) };
+  }
+}
+
+export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) => void }) {
+  const [files, setFiles] = useState<File[]>([]);
+  const [free, setFree] = useState<boolean | null>(null);
+  const [ownKey, setOwnKey] = useState(false);
+  const [key, setKey] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    fetch("/api/files")
+      .then((response) => response.json())
+      .then((answer: { free: boolean }) => setFree(answer.free))
+      .catch(() => setFree(false));
+  }, []);
+  const useOwnKey = ownKey || free === false;
+
+  function add(chosen: Iterable<File>) {
+    const all = [...files, ...chosen].filter((file, i, list) => list.findIndex((other) => other.name === file.name && other.size === file.size) === i);
+    setProblem(all.length > MAX_FILES ? `Only the first ${MAX_FILES} files were kept.` : null);
+    setFiles(all.slice(0, MAX_FILES));
+  }
+
+  async function read(event: FormEvent) {
+    event.preventDefault();
+    if (files.length === 0) return setProblem("Choose at least one file.");
+    if (useOwnKey && key.trim() === "") return setProblem("Enter your Claude key first.");
+    setProblem(null);
+    setReading(true);
+    onRead(null);
+    const ready = await Promise.all(files.map(shrink));
+    const answer: FilesAnswer =
+      ready.reduce((sum, { size }) => sum + size, 0) > MAX_BYTES
+        ? { ok: false, problem: "Those files are too big together. Send 4 MB at most." }
+        : await (useOwnKey ? readWithOwnKey(ready, key.trim()) : readFree(ready));
+    setReading(false);
+    if (answer.ok) onRead(answer.facts);
+    else setProblem(answer.problem);
+  }
+
+  return (
+    <form
+      className="sheet copy-2 files-sheet"
+      onSubmit={read}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        if (!reading) add(event.dataTransfer.files);
+      }}
+    >
+      <h2>Have files for it?</h2>
+      <p>Add its history report, inspection, repair bills, title or listing. PDFs, photos and text files all work.</p>
+
+      {files.length > 0 && (
+        <ul className="file-list">
+          {files.map((file) => (
+            <li key={`${file.name}-${file.size}`}>
+              <span>{file.name}</span>
+              <button type="button" className="remove" disabled={reading} onClick={() => setFiles(files.filter((other) => other !== file))} aria-label={`Remove ${file.name}`}>
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        aria-label="Files about the car"
+        accept="application/pdf,image/*,text/plain,.pdf,.txt"
+        onChange={(event) => {
+          add(event.target.files ?? []);
+          event.target.value = "";
+        }}
+      />
+      {files.length > 0 && useOwnKey && (
+        <div className="boxes key-boxes">
+          <div className="box wide">
+            <label htmlFor="claude-key">Your Claude API key</label>
+            <div className="entry">
+              <input id="claude-key" type="password" autoComplete="off" spellCheck={false} value={key} aria-describedby="claude-key-hint" onChange={(event) => setKey(event.target.value)} />
+            </div>
+            <p className="hint" id="claude-key-hint">
+              It goes from this browser straight to Anthropic, never to this site, and is forgotten when you leave. One read can cost up to $0.65.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="file-actions">
+        <button type="button" className={files.length > 0 ? "secondary" : "primary"} disabled={reading} onClick={() => picker.current?.click()}>
+          {files.length > 0 ? "Add more files" : "Choose files"}
+        </button>
+        {files.length > 0 && (
+          <button type="submit" className="primary" disabled={reading}>
+            {reading ? "Reading…" : "Read these files"}
+          </button>
+        )}
+      </div>
+      {files.length > 0 && free && (
+        <button type="button" className="remove" onClick={() => setOwnKey(!ownKey)}>
+          {ownKey ? "Use a free read instead" : "Use my own Claude key instead"}
+        </button>
+      )}
+
+      {problem && (
+        <p className="flag flag-stop" role="alert">
+          {problem}
+        </p>
+      )}
+      <p className="hint files-hint" aria-live="polite">
+        {reading ? "This can take a couple of minutes. Keep this page open." : "Files are sent to Claude, an AI made by Anthropic, to be read. This site doesn't save them. Anthropic normally deletes them within 30 days."}
+      </p>
+    </form>
+  );
+}

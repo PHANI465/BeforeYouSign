@@ -453,13 +453,8 @@ nav a[aria-current] {
   margin-right: 0.5rem;
 }
 
-.vin-sheet {
-  max-width: 46rem;
-  margin-top: 0.75rem;
-}
-
 .vin-sheet .boxes {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .vin-box input {
@@ -576,10 +571,120 @@ nav a[aria-current] {
   font-weight: 600;
 }
 
+.car-sheets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: 1.75rem 1.5rem;
+  max-width: 78rem;
+  margin-top: 0.75rem;
+}
+
+.car-sheets .sheet {
+  max-width: 46rem;
+  margin-top: 0;
+}
+
+.files-sheet h2 {
+  margin-bottom: 0.4rem;
+  font: 700 1.375rem/1.3 var(--display);
+}
+
+.file-list {
+  margin-top: 0.9rem;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+
+.file-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.file-list span {
+  min-width: 0;
+  color: var(--pen);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.files-sheet .remove {
+  min-height: 2.75rem;
+}
+
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+
+.secondary {
+  min-height: 3rem;
+  margin-top: 1rem;
+  padding: 0.6rem 1.2rem;
+  border: 2px solid var(--pen);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--pen);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.key-boxes {
+  margin-top: 1rem;
+}
+
+.files-hint {
+  margin-top: 0.9rem;
+}
+
+.file-problems {
+  margin-bottom: 1.5rem;
+}
+
+.fact-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: 2rem 3rem;
+  margin-top: 2rem;
+}
+
+.fact-list {
+  padding: 0;
+  list-style: none;
+}
+
+.fact-list li {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--rule);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.from {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.doubt {
+  display: block;
+}
+
+strong.doubt {
+  color: var(--stop);
+}
+
+.mileage {
+  min-width: 0;
+}
+
 @media (max-width: 40rem) {
-  .vin-sheet .boxes {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .vin-box input {
     font-size: 1.125rem;
   }
