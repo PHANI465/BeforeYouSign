@@ -1,0 +1,62 @@
+{
+  "files": [
+    {"file": 1, "name": "listing.txt", "kind": "listing", "problem": ""},
+    {"file": 2, "name": "history-report.pdf", "kind": "history report", "problem": ""},
+    {"file": 3, "name": "service-records.pdf", "kind": "repair record", "problem": ""},
+    {"file": 4, "name": "sale-terms.pdf", "kind": "sale terms", "problem": ""}
+  ],
+  "vins": [
+    {"vin": "JTDKN3DU8A0000001", "file": 1, "page": 1, "quote": "VIN JTDKN3DU8A0000001", "proof": "found"},
+    {"vin": "JTDKN3DU8A0000001", "file": 2, "page": 1, "quote": "VIN: JTDKN3DU8A0000001", "proof": "found"},
+    {"vin": "JTDKN3DU8A0000001", "file": 3, "page": 1, "quote": "VIN JTDKN3DU8A0000001", "proof": "found"},
+    {"vin": "JTDKN3DU8A0000001", "file": 4, "page": 1, "quote": "2010 Toyota Prius, VIN JTDKN3DU8A0000001", "proof": "found"}
+  ],
+  "mileage": [
+    {"date": "2010-06-04", "reading": 9, "unit": "miles", "file": 2, "page": 1, "quote": "06/04/2010               9 mi                           New car dealer", "proof": "found"},
+    {"date": "2013-07-19", "reading": 38120, "unit": "miles", "file": 2, "page": 1, "quote": "07/19/2013               38,120 mi                      Toyota dealer", "proof": "found"},
+    {"date": "2016-08-02", "reading": 74466, "unit": "miles", "file": 2, "page": 1, "quote": "08/02/2016               74,466 mi                      Emissions test", "proof": "found"},
+    {"date": "2019-07-30", "reading": 101208, "unit": "miles", "file": 2, "page": 1, "quote": "07/30/2019               101,208 mi                     Emissions test", "proof": "found"},
+    {"date": "2023-06-21", "reading": 121950, "unit": "miles", "file": 2, "page": 1, "quote": "06/21/2023               121,950 mi                     Toyota dealer", "proof": "found"},
+    {"date": "2026-11-18", "reading": 138204, "unit": "miles", "file": 2, "page": 1, "quote": "11/18/2026               138,204 mi                     Toyota dealer", "proof": "found"},
+    {"date": "2013-07-19", "reading": 38120, "unit": "miles", "file": 3, "page": 1, "quote": "07/19/2013            38,120              Oil and filter change. Brake fluid replaced.", "proof": "found"},
+    {"date": "2014-02-10", "reading": 44730, "unit": "miles", "file": 3, "page": 1, "quote": "02/10/2014            44,730              Safety recall repair: brake pressure accumulator. No charge.", "proof": "found"},
+    {"date": "2023-06-21", "reading": 121950, "unit": "miles", "file": 3, "page": 1, "quote": "06/21/2023            121,950             Hybrid battery fan cleaned. Oil and filter change.", "proof": "found"},
+    {"date": "2026-11-18", "reading": 138204, "unit": "miles", "file": 3, "page": 1, "quote": "11/18/2026            138,204             Oil and filter change. Front brake pads replaced. Rear tires at 4/32 inch, plan\n                                            to replace.", "proof": "found"}
+  ],
+  "titles": [
+    {"kind": "clean", "date": "2010-06-22", "state": "Oregon", "file": 2, "page": 2, "quote": "06/22/2010               Oregon                         Title issued, no brands", "proof": "found"},
+    {"kind": "clean", "date": "2017-09-03", "state": "Oregon", "file": 2, "page": 2, "quote": "09/03/2017               Oregon                         Title issued to second owner, no brands", "proof": "found"}
+  ],
+  "accidents": [
+    {"date": "2015-03-12", "severity": "minor", "what": "Minor damage to rear bumper. Car was driven away.", "file": 2, "page": 2, "quote": "03/12/2015               Minor damage to rear bumper. Car was driven away.", "proof": "found"}
+  ],
+  "repairs": [
+    {"date": "2013-07-19", "part": "oil change", "what": "Oil and filter change.", "file": 3, "page": 1, "quote": "07/19/2013            38,120              Oil and filter change. Brake fluid replaced.", "proof": "found"},
+    {"date": "2013-07-19", "part": "brakes", "what": "Brake fluid replaced.", "file": 3, "page": 1, "quote": "07/19/2013            38,120              Oil and filter change. Brake fluid replaced.", "proof": "found"},
+    {"date": "2014-02-10", "part": "brakes", "what": "Safety recall repair: brake pressure accumulator. No charge.", "file": 3, "page": 1, "quote": "02/10/2014            44,730              Safety recall repair: brake pressure accumulator. No charge.", "proof": "found"},
+    {"date": "2023-06-21", "part": "other", "what": "Hybrid battery fan cleaned.", "file": 3, "page": 1, "quote": "06/21/2023            121,950             Hybrid battery fan cleaned. Oil and filter change.", "proof": "found"},
+    {"date": "2023-06-21", "part": "oil change", "what": "Oil and filter change.", "file": 3, "page": 1, "quote": "06/21/2023            121,950             Hybrid battery fan cleaned. Oil and filter change.", "proof": "found"},
+    {"date": "2026-11-18", "part": "oil change", "what": "Oil and filter change.", "file": 3, "page": 1, "quote": "11/18/2026            138,204             Oil and filter change. Front brake pads replaced. Rear tires at 4/32 inch, plan\n                                            to replace.", "proof": "found"},
+    {"date": "2026-11-18", "part": "brakes", "what": "Front brake pads replaced.", "file": 3, "page": 1, "quote": "11/18/2026            138,204             Oil and filter change. Front brake pads replaced. Rear tires at 4/32 inch, plan\n                                            to replace.", "proof": "found"}
+  ],
+  "problems": [
+    {"part": "tires", "what": "Rear tires at 4/32 inch, plan to replace.", "urgent": false, "file": 3, "page": 1, "quote": "11/18/2026            138,204             Oil and filter change. Front brake pads replaced. Rear tires at 4/32 inch, plan\n                                            to replace.", "proof": "found"}
+  ],
+  "warranty": [
+    {"kind": "other", "what": "90 day limited warranty.", "file": 1, "page": 1, "quote": "Service records included. 90 day limited warranty.", "proof": "found"},
+    {"kind": "dealer warranty", "what": "LIMITED WARRANTY. The dealer will pay 100% of parts and labor on the engine and hybrid system for 90 days or 3,000 miles.", "file": 4, "page": 1, "quote": "[X] LIMITED WARRANTY. The dealer will pay 100% of parts and labor on the engine and hybrid system for 90\n days or 3,000 miles.", "proof": "found"}
+  ],
+  "claims": [
+    {"about": "mileage", "says": "138,204 miles.", "file": 1, "page": 1, "quote": "138,204 miles. Two owners, clean title.", "proof": "found"},
+    {"about": "owners", "says": "Two owners", "file": 1, "page": 1, "quote": "138,204 miles. Two owners, clean title.", "proof": "found"},
+    {"about": "title", "says": "clean title.", "file": 1, "page": 1, "quote": "138,204 miles. Two owners, clean title.", "proof": "found"},
+    {"about": "accidents", "says": "Rear bumper was tapped in 2015 and repaired. Nothing else to report.", "file": 1, "page": 1, "quote": "Rear bumper was tapped in 2015 and repaired. Nothing else to report.", "proof": "found"},
+    {"about": "service", "says": "Service records included.", "file": 1, "page": 1, "quote": "Service records included. 90 day limited warranty.", "proof": "found"}
+  ],
+  "price": [
+    {"dollars": 8400, "file": 1, "page": 1, "quote": "2010 Toyota Prius II, $8,400", "proof": "found"}
+  ],
+  "owners": [
+    {"count": 2, "file": 2, "page": 1, "quote": "Owners on record: 2", "proof": "found"}
+  ]
+}

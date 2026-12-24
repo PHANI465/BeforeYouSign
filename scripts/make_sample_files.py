@@ -135,7 +135,7 @@ def honest():
     vin = "JTDKN3DU8A0000001"
     path = folder("honest", {
         "vins": [vin],
-        "mileage": [["2010-06-04", 9], ["2013-07-19", 38120], ["2016-08-02", 74466], ["2019-07-30", 101208], ["2023-06-21", 121950], ["2026-11-18", 138204]],
+        "mileage": [["2010-06-04", 9], ["2013-07-19", 38120], ["2014-02-10", 44730], ["2016-08-02", 74466], ["2019-07-30", 101208], ["2023-06-21", 121950], ["2026-11-18", 138204]],
         "titles": ["clean"], "accidents": 1, "warranty": ["dealer warranty"], "price": 8400, "owners": 2, "problems": ["tires"], "claims": ["mileage", "accidents", "title", "owners"],
     })
     history(path / "history-report.pdf", "2010 Toyota Prius II", vin, 2,

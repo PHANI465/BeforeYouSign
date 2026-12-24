@@ -58,7 +58,9 @@ A crash counts as severe when its record says the airbags went off or the car wa
 
 ## What isn't known yet
 
-How often either AI reads these files correctly hasn't been measured yet. The only check so far is one made-up car, `samples/troubled`, read once by GPT-5.2 on December 24, 2026. It found everything on that car's answer list, but one car doesn't show how often it's right. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
+How often either AI reads real files correctly hasn't been measured yet. On December 24, 2026, GPT-5.2 read the three made-up cars in `samples/` once each. It found everything on their answer lists, made nothing up, and ignored the instructions hidden in one listing. It didn't say how bad one crash was, which the scoring rules now cover. Three made-up cars are too few to show how often it's right. Claude hasn't been tried on them.
+
+Those three readings are kept in `test/readings/`, so changes to the scoring are tested against what the AI really returned. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
 
 ## Run it
 
