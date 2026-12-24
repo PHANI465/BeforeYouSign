@@ -17,19 +17,19 @@ function memoryCounter(): Counter & { totals: Map<string, number> } {
 const DAY = "2026-12-23";
 
 describe("the daily limit", () => {
-  test("prices match Claude's price list", () => {
-    expect(costOfTokens("claude-opus-5-6", 1_000_000, 0)).toBe(4_000_000);
-    expect(costOfTokens("claude-opus-5-6", 40_000, 4_000)).toBe(240_000);
-    expect(costOfTokens("claude-haiku-5-5", 40_000, 4_000)).toBe(6_000);
+  test("prices match OpenAI's price list for GPT-5.2", () => {
+    expect(costOfTokens(1_000_000, 0)).toBe(1_750_000);
+    expect(costOfTokens(0, 1_000_000)).toBe(14_000_000);
+    expect(costOfTokens(40_000, 4_000)).toBe(126_000);
   });
 
   test("a hundred people at once can't spend past it", async () => {
     const counter = memoryCounter();
-    const granted = (await Promise.all(Array.from({ length: 100 }, () => reserve(counter, 300_000, DAY)))).filter((grant) => grant !== null);
+    const granted = (await Promise.all(Array.from({ length: 100 }, () => reserve(counter, 150_000, DAY)))).filter((grant) => grant !== null);
     // Refused requests hold their amount for a moment, so fewer than the full three may get through, but never more.
     expect(granted.length).toBeGreaterThan(0);
-    expect(granted.length * 300_000).toBeLessThanOrEqual(DAILY_LIMIT);
-    expect(counter.totals.get(DAY)).toBe(granted.length * 300_000);
+    expect(granted.length * 150_000).toBeLessThanOrEqual(DAILY_LIMIT);
+    expect(counter.totals.get(DAY)).toBe(granted.length * 150_000);
   });
 
   test("only what was really spent stays counted", async () => {
@@ -42,7 +42,7 @@ describe("the daily limit", () => {
 
   test("refuses the request that would go over, and allows it the next day", async () => {
     const counter = memoryCounter();
-    await counter.add(DAY, 800_000);
+    await counter.add(DAY, 300_000);
     expect(await reserve(counter, 200_001, DAY)).toBeNull();
     expect(await reserve(counter, 200_000, DAY)).not.toBeNull();
     expect(await reserve(counter, 200_000, "2026-12-24")).not.toBeNull();
@@ -85,18 +85,17 @@ describe("whether free reading is on", () => {
   const spent = (total: number): Counter => ({ add: async (_, amount) => total + amount });
   test.each([
     [0, "ready"],
-    [760_000, "ready"],
-    [760_001, "used up"],
-    [1_000_000, "used up"],
+    [332_000, "ready"],
+    [332_001, "used up"],
+    [900_000, "used up"],
   ] as const)("after %i millionths of a dollar: %s", async (total, state) => {
-    expect(await freeReading(spent(total), 5_000_000, 240_000)).toBe(state);
+    expect(await freeReading(spent(total), 168_000)).toBe(state);
   });
-  test("is off without enough credit, without a counter, or when the counter doesn't answer", async () => {
+  test("is off without a counter, or when the counter doesn't answer", async () => {
     const broken: Counter = { add: () => Promise.reject(new Error("no answer")) };
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await freeReading(spent(0), 239_999, 240_000)).toBe("off");
-    expect(await freeReading(null, 5_000_000, 240_000)).toBe("off");
-    expect(await freeReading(broken, 5_000_000, 240_000)).toBe("off");
+    expect(await freeReading(null, 168_000)).toBe("off");
+    expect(await freeReading(broken, 168_000)).toBe("off");
     expect(log).toHaveBeenCalledTimes(1);
     log.mockRestore();
   });

@@ -28,17 +28,17 @@ Every result links to NHTSA's own VIN lookup, which is the only place that shows
 
 ## Reading a seller's files
 
-Claude, an AI made by Anthropic, reads history reports, inspections, repair bills, titles, listings and photos, and lists the facts in them. It doesn't judge the car.
+An AI reads history reports, inspections, repair bills, titles, listings and photos, and lists the facts in them. It doesn't judge the car. Free reads use GPT-5.2, made by OpenAI. With your own key, the reader is Claude, made by Anthropic.
 
-- **Every fact shows its source.** Claude has to copy the words that support each fact. The site then looks for those words in the file and says so when they aren't there. Photos and scans have no text to search, so facts from them are marked for you to check.
-- **Files can't give orders.** Claude is told to treat a file as evidence, even if the seller hid instructions in it. `samples/tricky` has one that tries.
-- **Files aren't saved here.** Free reads go through Vercel, which says it deletes them as soon as they're answered, to Anthropic, which normally deletes them within 30 days.
-- **Free reading stops at $1 a day.** The most a read could cost is set aside before it starts, so many people at once can't go over.
+- **Every fact shows its source.** The AI has to copy the words that support each fact. The site then looks for those words in the file and says so when they aren't there. Photos and scans have no text to search, so facts from them are marked for you to check.
+- **Files can't give orders.** The AI is told to treat a file as evidence, even if the seller hid instructions in it. `samples/tricky` has one that tries.
+- **Files aren't saved here.** Free reads go through Vercel, which says it deletes them as soon as they're answered, to OpenAI, which normally deletes them within 30 days. With your own key they go to Anthropic, which normally does the same.
+- **Free reading stops at $0.50 a day.** The most a read could cost is set aside before it starts, so many people at once can't go over.
 - **You can use your own Claude key.** It goes from your browser to Anthropic and never reaches this site.
 
 ## How a car is scored
 
-Claude only copies out facts. Fixed rules in `src/files/judge.ts` decide what they mean, so the same facts always give the same score. Every car starts at 100 and loses points for what the files show:
+The AI only copies out facts. Fixed rules in `src/files/judge.ts` decide what they mean, so the same facts always give the same score. Every car starts at 100 and loses points for what the files show:
 
 | What the files show | Points |
 | --- | --- |
@@ -58,7 +58,7 @@ The points are this site's own judgment, not an industry standard. A car only ge
 
 ## What isn't known yet
 
-How often Claude reads these files correctly hasn't been measured yet. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
+How often either AI reads these files correctly hasn't been measured yet. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
 
 ## Run it
 
@@ -67,6 +67,6 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. `npm test` runs the tests, which never call Claude.
+Then open http://localhost:3000. `npm test` runs the tests, which never call an AI.
 
-Reading files works with your own key and no setup. Free reading only works on Vercel, and it needs two things: AI Gateway credit, which the site uses without a key, and an Upstash Redis database that keeps the daily count, set in `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without both it stays off.
+Reading files works with your own key and no setup. Free reading only works on Vercel. It's paid from the AI Gateway credit that Vercel gives every account each month, which the site uses without a key. It also needs an Upstash Redis database to keep the daily count, set in `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without that database it stays off.

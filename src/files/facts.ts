@@ -32,7 +32,7 @@ const shape = <Choice extends <const T extends Words>(words: T) => z.ZodType<T[n
   });
 };
 
-/** What Claude is asked for. */
+/** What the AI is asked for. */
 export const AskedFacts = shape((words) => z.enum(words));
 /** How the answer is read. Smaller models can change the capital letters in a choice. */
 export const ReadFacts = shape((words) => z.string().toLowerCase().pipe(z.enum(words)));

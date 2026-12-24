@@ -1,14 +1,12 @@
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { beforeAll, describe, expect, test, vi } from "vitest";
-import { type Counter, costOfTokens, DAILY_LIMIT, reserve, type Model } from "../src/files/budget.ts";
+import { beforeAll, describe, expect, test } from "vitest";
 import { checkFacts } from "../src/files/check.ts";
 import { AskedFacts, type Facts, ReadFacts } from "../src/files/facts.ts";
 import { FileProblem, MAX_FILES, type OpenedFile, openFile, openFiles } from "../src/files/open.ts";
-import { explain, type Hold, MODEL, NothingLeft, readFiles } from "../src/files/read.ts";
+import { explain, MODEL, readFiles } from "../src/files/read.ts";
 import { suggestLookup } from "../src/files/suggest.ts";
-import { creditLeft, forVercel } from "../src/files/vercel.ts";
 
 const sample = (path: string) => ({ name: path.split("/").at(-1)!, data: new Uint8Array(readFileSync(`samples/${path}`)) });
 const text = (name: string, content: string) => ({ name, data: new TextEncoder().encode(content) });
@@ -75,7 +73,7 @@ describe("checking quotes against the files", () => {
     expect(reading(112410, "Odometer: 112,410 actual miles", 3).proof).toBe("picture");
     expect(reading(135000, "Odometer: 135,000 km", 4).proof).toBe("picture");
   });
-  test("lists every file, even one Claude skipped", () => {
+  test("lists every file, even one the AI skipped", () => {
     const listed = checkFacts({ ...nothing, files: [{ file: 1, kind: "history report", problem: "" }] }, files).files;
     expect(listed.map(({ kind }) => kind)).toEqual(["history report", "other", "other", "other"]);
     expect(listed[1]!.problem).toMatch(/didn't mention/);
@@ -96,7 +94,7 @@ describe("the format Claude is asked for", () => {
 });
 
 /** The real library, talking to a pretend Claude. */
-function pretendClaude(reply: { facts?: Facts; text?: string; stop?: string; tokens?: number; output?: number; status?: number; error?: { type: string; message: string }; cutOff?: boolean }) {
+function pretendClaude(reply: { facts?: Facts; text?: string; stop?: string; tokens?: number; status?: number; error?: { type: string; message: string } }) {
   const sent: { path: string; body: any; key: string | null }[] = [];
   const client = new Anthropic({
     apiKey: "test-key",
@@ -112,23 +110,17 @@ function pretendClaude(reply: { facts?: Facts; text?: string; stop?: string; tok
         { type: "content_block_stop", index: 0 },
         { type: "content_block_start", index: 1, content_block: { type: "text", text: "" } },
         { type: "content_block_delta", index: 1, delta: { type: "text_delta", text: reply.text ?? JSON.stringify(reply.facts ?? nothing) } },
-        ...(reply.cutOff
-          ? [{ type: "error", error: { type: "overloaded_error", message: "x" } }]
-          : [{ type: "content_block_stop", index: 1 }, { type: "message_delta", delta: { stop_reason: reply.stop ?? "end_turn", stop_sequence: null }, usage: { output_tokens: reply.output ?? 3_000 } }, { type: "message_stop" }]),
+        { type: "content_block_stop", index: 1 },
+        { type: "message_delta", delta: { stop_reason: reply.stop ?? "end_turn", stop_sequence: null }, usage: { output_tokens: 3_000 } },
+        { type: "message_stop" },
       ];
       return new Response(events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } });
     },
   });
   return { client, sent };
 }
-function wallet(spent = 0) {
-  let total = spent;
-  const counter: Counter = { add: async (_, amount) => (total += amount) };
-  const hold: Hold = (most) => reserve(counter, most);
-  return { hold, total: () => total };
-}
 
-describe("reading files", () => {
+describe("reading files with your own Claude key", () => {
   let files: OpenedFile[];
   beforeAll(async () => {
     files = await openFiles([sample("troubled/listing.txt"), sample("troubled/sale-terms.pdf"), sample("troubled/title-photo.jpg")]);
@@ -147,86 +139,43 @@ describe("reading files", () => {
     expect(JSON.stringify(sent)).not.toContain("listing.txt");
   });
 
-  test("counts what it really cost", async () => {
-    const money = wallet();
-    await readFiles(pretendClaude({ tokens: 20_000, output: 3_000 }).client, files, { hold: money.hold });
-    expect(money.total()).toBe(costOfTokens(MODEL, 20_000, 3_000));
-  });
-
-  test("doesn't call Claude when the day's money can't cover the worst case", async () => {
-    const money = wallet(DAILY_LIMIT - 300_000);
-    const { client, sent } = pretendClaude({});
-    await expect(readFiles(client, files, { hold: money.hold })).rejects.toThrow(NothingLeft);
-    expect(sent.map(({ path }) => path)).toEqual(["/v1/messages/count_tokens"]);
-    expect(money.total()).toBe(DAILY_LIMIT - 300_000);
-  });
-
-  test("even the longest read allowed fits in a day's money", async () => {
-    const money = wallet();
-    await readFiles(pretendClaude({ tokens: 100_000, output: 12_000 }).client, files, { hold: money.hold });
-    expect(money.total()).toBeLessThan(DAILY_LIMIT);
-  });
-
   test("stops before paying for files that are too long", async () => {
-    const money = wallet();
-    await expect(readFiles(pretendClaude({ tokens: 100_001 }).client, files, { hold: money.hold })).rejects.toThrow(/fewer pages/);
-    expect(money.total()).toBe(0);
+    const { client, sent } = pretendClaude({ tokens: 100_001 });
+    await expect(readFiles(client, files)).rejects.toThrow(/fewer pages/);
+    expect(sent.map(({ path }) => path)).toEqual(["/v1/messages/count_tokens"]);
   });
 
-  test("gives the money back when Claude turns the request away", async () => {
-    const money = wallet();
-    const error = await readFiles(pretendClaude({ status: 529 }).client, files, { hold: money.hold }).catch((error: unknown) => error);
-    expect(money.total()).toBe(0);
-    expect(explain(error, false)).toMatch(/busy/);
-  });
-
-  test("asks Vercel for Anthropic's own Claude, at the same price", async () => {
-    const money = wallet();
-    const { client, sent } = pretendClaude({});
-    await readFiles(client, files, { vercel: true, hold: money.hold });
-    expect(sent.map(({ body }) => [body.model, body.providerOptions])).toEqual(Array(2).fill(["anthropic/claude-opus-5.6", { gateway: { only: ["anthropic"] } }]));
-    expect(money.total()).toBe(costOfTokens(MODEL, 20_000, 3_000));
-    expect(["claude-sonnet-5-6", "claude-haiku-5-5"].map((model) => forVercel(model as Model).model)).toEqual(["anthropic/claude-sonnet-5.6", "anthropic/claude-haiku-5.5"]);
+  test("says when Claude is busy", async () => {
+    expect(explain(await readFiles(pretendClaude({ status: 529 }).client, files).catch((error: unknown) => error))).toMatch(/busy/);
   });
 
   test.each([
-    [402, "quota_for_entity_exceeded", "Project budget exceeded. Current spend: $35.00, limit: $35.00."],
+    [402, "billing_error", "Payment required."],
     [400, "invalid_request_error", "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC."],
     [400, "invalid_request_error", "Your credit balance is too low to access the Anthropic API."],
     [429, "rate_limit_error", "You have reached your API usage limits: your organization has crossed its monthly API usage threshold."],
-  ])("says so when the money has run out: %i %s", async (status, type, message) => {
-    const money = wallet();
-    const error = await readFiles(pretendClaude({ status, error: { type, message } }).client, files, { hold: money.hold }).catch((error: unknown) => error);
-    expect(explain(error, true)).toMatch(/no credit left, or has reached its spending limit/);
-    expect(explain(error, false)).toMatch(/isn't working right now/);
-    expect(money.total()).toBe(0);
+  ])("says so when the key's money has run out: %i %s", async (status, type, message) => {
+    const error = await readFiles(pretendClaude({ status, error: { type, message } }).client, files).catch((error: unknown) => error);
+    expect(explain(error)).toMatch(/no credit left, or has reached its spending limit/);
   });
 
   test("explains a key that covers a whole organization", async () => {
     const message = "This API key is not scoped to a workspace, so this request must include the anthropic-workspace-id header.";
     const error = await readFiles(pretendClaude({ status: 400, error: { type: "invalid_request_error", message } }).client, files).catch((error: unknown) => error);
-    expect(explain(error, true)).toMatch(/single workspace/);
-  });
-
-  test("keeps the money counted when it breaks part way, since some was spent", async () => {
-    const money = wallet();
-    await expect(readFiles(pretendClaude({ cutOff: true }).client, files, { hold: money.hold })).rejects.toThrow();
-    expect(money.total()).toBeGreaterThan(costOfTokens(MODEL, 20_000, 12_000));
+    expect(explain(error)).toMatch(/single workspace/);
   });
 
   test.each([
     ["max_tokens", /fewer files/],
     ["refusal", /leaving one out/],
-  ])("explains an answer that ends with %s, and still counts it", async (stop, message) => {
-    const money = wallet();
-    await expect(readFiles(pretendClaude({ stop, text: '{"files": [' }).client, files, { hold: money.hold })).rejects.toThrow(message);
-    expect(money.total()).toBe(costOfTokens(MODEL, 20_000, 3_000));
+  ])("explains an answer that ends with %s", async (stop, message) => {
+    await expect(readFiles(pretendClaude({ stop, text: '{"files": [' }).client, files)).rejects.toThrow(message);
   });
 
   test.each(["", "not json", '{"files": []}'])("never shows an answer that doesn't fit: %j", async (reply) => {
     const error = await readFiles(pretendClaude({ text: reply }).client, files).catch((error: unknown) => error);
     expect(error).toBeInstanceOf(Error);
-    expect(explain(error, true)).toMatch(/went wrong/);
+    expect(explain(error)).toMatch(/went wrong/);
   });
 });
 
@@ -249,23 +198,5 @@ describe("looking the car up from its files", () => {
   test("uses the latest reading, in miles", () => {
     expect(suggest([[VIN, "found"]], [["2024-05-17", 135000, "km"], ["2021-04-09", 61200, "miles"], ["2026-01-01", 999, "miles", "missing"], ["", 5, "miles"]])?.miles).toBe(83885);
     expect(suggest([[VIN, "found"]])?.miles).toBeNull();
-  });
-});
-
-describe("Vercel credit", () => {
-  const says = (body: unknown, status = 200) => (async () => Response.json(body, { status })) as typeof fetch;
-  test.each<[unknown, number]>([
-    [{ balance: "9.50", token_pass: null, total_used: "0.50" }, 9_500_000],
-    [{ balance: "0", token_pass: { remaining: "1.25" } }, 1_250_000],
-    [{ balance: "0", token_pass: { remaining: null } }, 0],
-  ])("reads %j", async (body, left) => expect(await creditLeft("token", says(body))).toBe(left));
-  test("counts as nothing without a token, or when Vercel doesn't say", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await creditLeft(null, says({ balance: "9" }))).toBe(0);
-    expect(await creditLeft("token", says({ error: "no" }, 401))).toBe(0);
-    expect(await creditLeft("token", says({}))).toBe(0);
-    expect(await creditLeft("token", () => Promise.reject(new Error("down")))).toBe(0);
-    expect(log).toHaveBeenCalledTimes(3);
-    log.mockRestore();
   });
 });
