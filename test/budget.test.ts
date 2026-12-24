@@ -89,14 +89,14 @@ describe("whether free reading is on", () => {
     [760_001, "used up"],
     [1_000_000, "used up"],
   ] as const)("after %i millionths of a dollar: %s", async (total, state) => {
-    expect(await freeReading(spent(total), true, 240_000)).toBe(state);
+    expect(await freeReading(spent(total), 5_000_000, 240_000)).toBe(state);
   });
-  test("is off without a key, without a counter, or when the counter doesn't answer", async () => {
+  test("is off without enough credit, without a counter, or when the counter doesn't answer", async () => {
     const broken: Counter = { add: () => Promise.reject(new Error("no answer")) };
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await freeReading(spent(0), false, 240_000)).toBe("off");
-    expect(await freeReading(null, true, 240_000)).toBe("off");
-    expect(await freeReading(broken, true, 240_000)).toBe("off");
+    expect(await freeReading(spent(0), 239_999, 240_000)).toBe("off");
+    expect(await freeReading(null, 5_000_000, 240_000)).toBe("off");
+    expect(await freeReading(broken, 5_000_000, 240_000)).toBe("off");
     expect(log).toHaveBeenCalledTimes(1);
     log.mockRestore();
   });

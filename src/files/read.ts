@@ -4,6 +4,7 @@ import { costOfTokens, type Model } from "./budget.ts";
 import { checkFacts } from "./check.ts";
 import { AskedFacts, type CheckedFacts, ReadFacts } from "./facts.ts";
 import { FileProblem, type OpenedFile } from "./open.ts";
+import { forVercel } from "./vercel.ts";
 
 export const MODEL: Model = "claude-opus-5-6";
 /** Room for Claude's thinking and about 60 facts. */
@@ -54,9 +55,10 @@ export type Hold = (most: number) => Promise<{ settle(actual: number): Promise<v
 
 export class NothingLeft extends Error {}
 
-export async function readFiles(client: Anthropic, files: OpenedFile[], hold?: Hold, model: Model = MODEL): Promise<CheckedFacts> {
+/** `vercel` is true when the client pays through Vercel instead of asking Anthropic directly. */
+export async function readFiles(client: Anthropic, files: OpenedFile[], { hold, vercel = false, model = MODEL }: { hold?: Hold; vercel?: boolean; model?: Model } = {}): Promise<CheckedFacts> {
   const request = {
-    model,
+    ...(vercel ? forVercel(model) : { model }),
     system: SYSTEM,
     messages: [{ role: "user" as const, content: contentOf(files) }],
     output_config: { effort: "medium" as const, format: FORMAT },
@@ -93,9 +95,11 @@ export function explain(error: unknown, own: boolean): string {
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
     return own ? "Claude didn't accept that key. Check that you copied all of it." : "Free reading isn't working right now. You can use your own Claude key.";
   }
-  if (error instanceof Anthropic.APIError && (error.type === "billing_error" || error.status === 402)) {
-    return own ? "That key's account has no credit left." : "Free reading isn't working right now. You can use your own Claude key.";
+  // Reaching a spending limit or running out of credit can also come back as a plain "bad request" or "too many requests".
+  if (error instanceof Anthropic.APIError && (error.type === "billing_error" || error.status === 402 || /usage limits|credit balance/i.test(error.message))) {
+    return own ? "That key's account has no credit left, or has reached its spending limit." : "Free reading isn't working right now. You can use your own Claude key.";
   }
+  if (own && error instanceof Anthropic.APIError && /not scoped to a workspace/i.test(error.message)) return "That key covers a whole organization. Use one made for a single workspace.";
   if (error instanceof Anthropic.APIConnectionError) return "Claude couldn't be reached. Check your connection and try again.";
   if (error instanceof Anthropic.APIError && (error.status === 429 || (error.status ?? 0) >= 500)) return "Claude is busy right now. Wait a minute and try again.";
   return "Something went wrong while reading those files. Try again, or send fewer of them.";

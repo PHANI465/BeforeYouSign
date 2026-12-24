@@ -32,7 +32,7 @@ Claude, an AI made by Anthropic, reads history reports, inspections, repair bill
 
 - **Every fact shows its source.** Claude has to copy the words that support each fact. The site then looks for those words in the file and says so when they aren't there. Photos and scans have no text to search, so facts from them are marked for you to check.
 - **Files can't give orders.** Claude is told to treat a file as evidence, even if the seller hid instructions in it. `samples/tricky` has one that tries.
-- **Files aren't saved here.** They go to Anthropic, which normally deletes them within 30 days.
+- **Files aren't saved here.** Free reads go through Vercel, which says it deletes them as soon as they're answered, to Anthropic, which normally deletes them within 30 days.
 - **Free reading stops at $1 a day.** The most a read could cost is set aside before it starts, so many people at once can't go over.
 - **You can use your own Claude key.** It goes from your browser to Anthropic and never reaches this site.
 
@@ -69,4 +69,4 @@ npm run dev
 
 Then open http://localhost:3000. `npm test` runs the tests, which never call Claude.
 
-Reading files works with your own key and no setup. To offer free reading, set `ANTHROPIC_API_KEY`, and `KV_REST_API_URL` and `KV_REST_API_TOKEN` for an Upstash Redis database that keeps the daily count. Without all three it stays off.
+Reading files works with your own key and no setup. Free reading only works on Vercel, and it needs two things: AI Gateway credit, which the site uses without a key, and an Upstash Redis database that keeps the daily count, set in `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without both it stays off.

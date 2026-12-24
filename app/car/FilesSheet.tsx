@@ -160,7 +160,9 @@ export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) =>
         </p>
       )}
       <p className="hint files-hint" aria-live="polite">
-        {reading ? "This can take a couple of minutes. Keep this page open." : "Files are sent to Claude, an AI made by Anthropic, to be read. This site doesn't save them. Anthropic normally deletes them within 30 days."}
+        {reading
+          ? "This can take a couple of minutes. Keep this page open."
+          : `Files are sent ${useOwnKey ? "" : "through Vercel, which runs this site, "}to Claude, an AI made by Anthropic, to be read. ${useOwnKey ? "This site doesn't save them" : "This site and Vercel don't save them"}. Anthropic normally deletes them within 30 days.`}
       </p>
     </form>
   );

@@ -41,14 +41,17 @@ export async function reserve(counter: Counter, most: number, day = today(), lim
 
 export type FreeReading = "ready" | "used up" | "off";
 
-/** Whether a free read could start now. `least` is what the smallest read has to set aside. A counter that doesn't answer turns free reading off. */
-export async function freeReading(counter: Counter | null, hasKey: boolean, least: number, day = today(), limit = DAILY_LIMIT): Promise<FreeReading> {
-  if (!counter) return "off";
+/**
+ * Whether a free read could start now. `credit` is the money left to pay with, and `least` is what the smallest read has
+ * to set aside. A counter that doesn't answer turns free reading off.
+ */
+export async function freeReading(counter: Counter | null, credit: number, least: number, day = today(), limit = DAILY_LIMIT): Promise<FreeReading> {
+  if (!counter || credit < least) return "off";
   const spent = await counter.add(day, 0).catch((error: unknown) => {
     console.error(`The spending counter failed: ${error instanceof Error ? error.message : "unknown"}`);
     return null;
   });
-  if (spent === null || !hasKey) return "off";
+  if (spent === null) return "off";
   return spent + least > limit ? "used up" : "ready";
 }
 
