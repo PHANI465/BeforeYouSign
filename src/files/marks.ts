@@ -16,6 +16,7 @@ export interface MarkedPage {
 }
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const FORMS = ["title", "repair record", "inspection"];
 const COUNTS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
 
 /** Reads the ways American papers write a date. Anything else gives "", never a guess. */
@@ -76,8 +77,14 @@ export function factsFrom(pages: MarkedPage[], files: Pick<OpenedFile, "name">[]
     const first = pages.find(({ file }) => file === i + 1);
     facts.files.push({ file: i + 1, kind: FILE_KINDS.find((kind) => kind === first?.kind) ?? "other", problem: first ? "" : "It's a picture. Our own reader can only read files that hold text." });
   });
-  for (const { file, page, text, marks } of pages) {
+  for (const { file, page, text, kind: paper, marks } of pages) {
     const dates = marks.filter(({ label }) => label === "date");
+    // A title or a bill with one date is about that day, wherever on the form it's written. A history lists many days.
+    const anywhere = dates.length === 1 && FORMS.includes(paper);
+    const dated = (mark: Mark) => dateFor(text, mark, dates, !anywhere);
+    // In a history, every record is written in the same order. If the first date comes before the first reading, the rest do too.
+    const readings = marks.filter(({ label }) => label === "mileage");
+    const datesLead = !FORMS.includes(paper) && dates[0] !== undefined && readings[0] !== undefined && dates[0].start < readings[0].start;
     for (const mark of marks) {
       const says = text.slice(mark.start, mark.end).replace(/\s+/g, " ").trim();
       const source = { file, page, quote: quoteOf(text, mark) };
@@ -89,15 +96,15 @@ export function factsFrom(pages: MarkedPage[], files: Pick<OpenedFile, "name">[]
         const vin = says.toUpperCase().replace(/[^A-Z0-9]/g, "");
         if (vin.length === 17) facts.vins.push({ vin, ...source });
       } else if (field === "mileage" && number !== null) {
-        facts.mileage.push({ date: dateFor(text, mark, dates, false), reading: number, unit: /km|kilom/i.test(says) ? "km" : "miles", ...source });
+        facts.mileage.push({ date: dateFor(text, mark, dates, datesLead), reading: number, unit: /km|kilom/i.test(says) ? "km" : "miles", ...source });
       } else if (field === "price" && number !== null) facts.price.push({ dollars: number, ...source });
       else if (field === "owners") {
         const word = COUNTS.findIndex((count) => new RegExp(`\\b${count}\\b`, "i").test(says));
         const count = number ?? word;
         if (count >= 0) facts.owners.push({ count, ...source });
-      } else if (field === "titles") facts.titles.push({ kind, date: dateFor(text, mark, dates, true), state: "", ...source });
-      else if (field === "accidents") facts.accidents.push({ severity: kind, date: dateFor(text, mark, dates, true), what: says, ...source });
-      else if (field === "repairs") facts.repairs.push({ part: kind, date: dateFor(text, mark, dates, true), what: says, ...source });
+      } else if (field === "titles") facts.titles.push({ kind, date: dated(mark), state: "", ...source });
+      else if (field === "accidents") facts.accidents.push({ severity: kind, date: dated(mark), what: says, ...source });
+      else if (field === "repairs") facts.repairs.push({ part: kind, date: dated(mark), what: says, ...source });
       else if (field === "problems") facts.problems.push({ part: kind, urgent: when === "now", what: says, ...source });
       else if (field === "warranty") facts.warranty.push({ kind, what: says, ...source });
       else if (field === "claims") facts.claims.push({ about: kind, says, ...source });

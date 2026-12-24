@@ -3,20 +3,25 @@
     python training/simulate.py <how many> <output.jsonl> [--seed 1] [--real real.jsonl]
 
 Each document is about one made-up car whose history is decided first, so the papers agree with each other the way real
-ones do. Every fact is marked by where its words start and end. The documents also hold what a careless reader trips on:
-unticked boxes, "no accidents reported", a paid-off loan, tires rated for 60,000 miles, print dates and phone numbers.
+ones do. Every fact is marked by where its words start and end.
+
+The first version used a few fixed layouts and wordings, and a model trained on them learned those by heart: it got 94% of
+such papers fully right, but only 23% of papers laid out in a way it hadn't seen. So here every paper is put together from
+interchangeable parts. The papers also hold plenty that is not a fact: unticked boxes, "no accidents reported", paid-off
+loans, what a word means, phone numbers, and ordinary sentences from US federal rules (ordinary.txt).
 
 With --real, some of the problems are described in owners' own words, from the file collect.py makes.
 
-The "test" pile is harder on purpose. It uses one layout of every kind, and one wording from every list, that never
-appear in the other piles. A model that does well there has learned to read, not to remember. The people, shops and VINs
-are made up.
+The "check" pile uses wordings and layouts that the "train" pile never does, so it shows whether a model learned to read.
+The final test comes from the first version of this file (see kaggle.py), and nothing here may use its held-back wordings.
+The people, shops and VINs are made up.
 """
 
 import argparse
 import collections
 import datetime
 import json
+import pathlib
 import random
 import re
 
@@ -27,66 +32,112 @@ CARS = {
     "Jeep": ["Wrangler", "Grand Cherokee", "Cherokee"], "Subaru": ["Outback", "Forester", "Impreza"], "BMW": ["328i", "X5"],
     "Volkswagen": ["Jetta", "Passat", "Tiguan"], "Mazda": ["Mazda3", "CX-5"], "Dodge": ["Grand Caravan", "Charger"], "Tesla": ["Model 3"],
 }
-TRIMS = ["", "", "", " LX", " SE", " Limited", " Sport", " XLT", " Touring"]
-STATES = ["Texas", "Ohio", "Florida", "Georgia", "Oregon", "Arizona", "Nevada", "Michigan", "Virginia", "New Jersey", "Illinois", "Colorado"]
-TOWNS = ["Dayton", "Plano", "Tampa", "Macon", "Salem", "Mesa", "Reno", "Flint", "Trenton", "Aurora"]
-SHOPS = ["Lakeside Auto Care", "Hilltop Motors", "Main Street Garage", "Northgate Tire & Service", "Riverside Automotive", "Quick Lane Service", "Two Brothers Auto Repair", "County Line Transmission", "Metro Brake & Exhaust"]
-BANKS = ["First County Bank", "Union Auto Finance", "Pioneer Credit Union", "Harbor National Bank"]
-# For each part: things that get replaced, then what goes wrong with them.
+TRIMS = ["", "", "", " LX", " SE", " Limited", " Sport", " XLT", " Touring", " EX", " Base", " LT", " SV", " Premium"]
+STATES = ["Texas", "Ohio", "Florida", "Georgia", "Oregon", "Arizona", "Nevada", "Michigan", "Virginia", "New Jersey", "Illinois", "Colorado", "Kansas", "Maine", "Utah", "Iowa"]
+SHORT = ["TX", "OH", "FL", "GA", "OR", "AZ", "NV", "MI", "VA", "NJ", "IL", "CO", "KS", "ME", "UT", "IA"]
+TOWNS = ["Dayton", "Plano", "Tampa", "Macon", "Salem", "Mesa", "Reno", "Flint", "Trenton", "Aurora", "Provo", "Bangor", "Wichita", "Ames"]
+SHOPS = ["Lakeside Auto Care", "Hilltop Motors", "Main Street Garage", "Northgate Tire & Service", "Riverside Automotive", "Quick Lane Service", "Two Brothers Auto Repair", "County Line Transmission", "Metro Brake & Exhaust",
+         "Sunrise Honda", "Valley Ford", "Eastside Lube", "Parkway Collision Center", "A-1 Auto Electric", "Pine Hill Service Center", "Dealer service department", "Independent repair shop"]
+BANKS = ["First County Bank", "Union Auto Finance", "Pioneer Credit Union", "Harbor National Bank", "Citywide Lending", "Meadow Savings", "Prairie Auto Credit"]
+NAMES = ["J. Ortiz", "Dana Reed", "M. Chen", "Sam Patel", "Lee Novak", "R. Hughes", "Kim Alvarez", "T. Osei"]
+SOURCES = ["Service facility", "Title office", "Inspection station", "State agency", "Auto auction", "Police report", "Insurance company", "Dealer inventory", "Damage report", "Motor vehicle dept.", "Leasing company"]
+MONTHS = "January February March April May June July August September October November December".split()
+
+# For each part: things that get replaced, what goes wrong with them, and other work done on them.
 PARTS = {
-    "brakes": (["front brake pads", "rear brake pads", "brake rotors", "brake caliper", "brake lines", "master cylinder", "brake hose", "parking brake cable"], ["worn to 2 mm", "rusted through", "leaking fluid", "grinding", "3 mm remaining", "metal on metal", "below the legal limit"]),
-    "engine": (["spark plugs", "timing belt", "water pump", "head gasket", "valve cover gasket", "ignition coil", "radiator", "engine mounts", "oil pan gasket", "serpentine belt", "thermostat"], ["leaking oil", "leaking coolant", "cracked", "overdue for replacement", "misfiring", "seeping", "making a ticking noise"]),
-    "transmission": (["transmission fluid", "clutch", "torque converter", "CV axle", "shift solenoid", "transfer case", "transmission cooler line", "rear differential"], ["slipping", "leaking", "boot torn", "shifting hard", "fluid dark and burnt", "shudders at 40 mph"]),
-    "electrical": (["battery", "alternator", "starter", "window motor", "blower motor", "wiring harness", "ignition switch"], ["weak, fails load test", "not charging", "works on and off", "wires chewed", "dead", "draining overnight"]),
-    "steering": (["power steering pump", "steering rack", "outer tie rod ends", "steering column", "power steering hose", "inner tie rods"], ["leaking", "loose", "excess play", "whining when turned", "binding"]),
-    "suspension": (["front struts", "rear shocks", "control arm bushings", "ball joints", "sway bar links", "coil spring", "wheel bearing"], ["leaking", "cracked", "worn, clunks over bumps", "excess play", "broken", "humming at speed"]),
-    "airbags": (["airbag module", "clock spring", "passenger airbag sensor", "side curtain airbag"], ["warning light on", "fault code stored", "missing", "not connected"]),
-    "fuel": (["fuel pump", "fuel injectors", "fuel filter", "purge valve", "gas tank strap", "fuel line"], ["leaking", "clogged", "rusted", "fuel smell at rear", "losing pressure"]),
-    "body": (["front bumper cover", "driver door handle", "hood latch", "right front fender", "rocker panels", "rear hatch", "frame rail"], ["rusted through", "cracked", "poorly repainted", "does not latch", "bent", "dented"]),
-    "lights": (["left headlight", "tail light assembly", "turn signal bulb", "fog light", "license plate light"], ["out", "cracked, water inside", "flickers", "dim"]),
-    "tires": (["all four tires", "two front tires", "tire pressure sensor", "rear tires", "right rear tire"], ["2/32 tread left", "worn on the inside edge", "sidewall bulge", "dry rotted", "below tread wear bars", "mismatched"]),
-    "other": (["A/C compressor", "cabin air filter", "wiper blades", "windshield", "exhaust pipe", "catalytic converter", "heater core"], ["not working", "cracked", "blows warm", "leaking", "dirty", "stolen"]),
+    "brakes": (["front brake pads", "rear brake pads", "brake rotors", "brake caliper", "brake lines", "master cylinder", "brake hose", "rear drums and shoes", "ABS sensor", "wheel cylinder", "brake booster", "right front caliper"],
+               ["worn to 2 mm", "rusted through", "leaking fluid", "grinding", "3 mm remaining", "metal on metal", "worn thin", "seized", "scored", "pulsating", "10% left", "sticking"],
+               ["Brake fluid flushed", "Resurfaced front rotors", "Bled brakes", "Adjusted rear brakes", "Cleaned and lubed brake slides", "Brake fluid exchange"]),
+    "engine": (["spark plugs", "timing belt", "water pump", "head gasket", "valve cover gasket", "ignition coil", "radiator", "engine mounts", "oil pan gasket", "serpentine belt", "timing chain", "rear main seal", "radiator hose", "PCV valve", "turbocharger", "camshaft sensor"],
+               ["leaking oil", "leaking coolant", "cracked", "overdue for replacement", "misfiring", "seeping", "worn", "knocking", "overheating", "burning oil", "noisy at start up", "slipping", "low compression"],
+               ["Engine tune-up", "Coolant flush", "Valve adjustment", "Cooling system pressure tested and repaired", "Engine replaced with used unit", "Decarbonized intake", "Sealed oil leak"]),
+    "transmission": (["transmission fluid", "clutch", "torque converter", "CV axle", "shift solenoid", "transfer case", "transmission cooler line", "transmission", "drive shaft", "transmission mount", "flywheel", "axle seal"],
+                     ["slipping", "leaking", "boot torn", "shifting hard", "fluid dark and burnt", "delayed engagement", "grinding into third", "low on fluid", "clicking on turns", "jerks between gears"],
+                     ["Transmission service", "Transmission fluid exchange", "Transmission rebuilt", "Differential fluid changed", "Transmission reprogrammed", "Resealed transfer case"]),
+    "electrical": (["battery", "alternator", "starter", "window motor", "blower motor", "wiring harness", "fuse box", "power door lock", "battery cables", "radio", "body control module", "horn"],
+                   ["weak, fails load test", "not charging", "works on and off", "wires chewed", "dead", "corroded", "tests bad", "drains when parked", "shorted", "does not respond"],
+                   ["Repaired wiring", "Updated control module software", "Cleaned battery terminals", "Found and repaired electrical short", "Charging system repaired"]),
+    "steering": (["power steering pump", "steering rack", "outer tie rod ends", "steering column", "power steering hose", "steering gear box", "steering wheel", "intermediate shaft"],
+                 ["leaking", "loose", "excess play", "whining when turned", "stiff", "clunks", "worn", "pulls to the right"],
+                 ["Power steering flush", "Steering system repaired", "Four wheel alignment", "Front end alignment"]),
+    "suspension": (["front struts", "rear shocks", "control arm bushings", "ball joints", "sway bar links", "coil spring", "lower control arms", "strut mounts", "leaf springs", "front hub assembly", "air suspension bag"],
+                   ["leaking", "cracked", "worn, clunks over bumps", "excess play", "broken", "blown", "sagging", "loose", "squeaks", "torn"],
+                   ["Suspension repaired", "Greased chassis and ball joints", "Lift kit installed"]),
+    "airbags": (["airbag module", "clock spring", "passenger airbag sensor", "driver airbag", "airbag inflator", "seat belt pretensioner", "airbag wiring connector"],
+                ["warning light on", "fault code stored", "missing", "failed self test", "light stays on", "recalled and not fixed"],
+                ["Reset airbag system after repair", "Airbag recall completed", "Airbag system repaired"]),
+    "fuel": (["fuel pump", "fuel injectors", "fuel filter", "purge valve", "gas tank strap", "gas cap", "gas tank", "fuel pressure regulator", "evap canister", "throttle body"],
+             ["leaking", "clogged", "rusted", "fuel smell at rear", "weak", "fails pressure test", "dirty", "stuck open"],
+             ["Fuel system cleaned", "Cleaned throttle body", "Fuel injection service", "Repaired fuel leak"]),
+    "body": (["front bumper cover", "driver door handle", "hood latch", "right front fender", "rocker panels", "rear hatch", "left rear door", "side mirror", "trunk lid", "grille", "running boards", "sunroof track"],
+             ["rusted through", "cracked", "poorly repainted", "does not latch", "bent", "scratched to metal", "loose", "misaligned", "has overspray", "leaks water"],
+             ["Repainted hood", "Paintless dent repair", "Repaired and painted left door", "Rust repair on rocker panels", "Straightened frame"]),
+    "lights": (["left headlight", "tail light assembly", "turn signal bulb", "fog light", "brake light bulb", "headlight bulbs", "third brake light", "right marker light"],
+               ["out", "cracked, water inside", "flickers", "burned out", "foggy", "broken", "aimed too low", "inoperative"],
+               ["Restored headlight lenses", "Aimed headlights", "Repaired tail light wiring"]),
+    "tires": (["all four tires", "two front tires", "tire pressure sensor", "rear tires", "four new tires", "left front tire", "spare tire", "lug nuts", "right front wheel"],
+              ["2/32 tread left", "worn on the inside edge", "sidewall bulge", "dry rotted", "3/32 tread", "bald", "has a nail in it", "worn unevenly", "over ten years old", "needs replacement soon"],
+              ["Tires rotated", "Rotated and balanced tires", "Mounted and balanced four tires", "Patched left rear tire", "Tire rotation"]),
+    "other": (["A/C compressor", "cabin air filter", "wiper blades", "windshield", "exhaust pipe", "catalytic converter", "engine air filter", "muffler", "seat heater", "floor mats", "washer pump", "headliner"],
+              ["not working", "cracked", "blows warm", "leaking", "dirty", "rattles", "streaks", "loud", "rusted out", "torn"],
+              ["A/C recharged", "Exhaust leak repaired", "Interior detailed", "Windshield chip repaired", "A/C system serviced"]),
 }
-DID = ["Replaced {}", "{} replaced", "Installed new {}", "R&R {}", "{} - remove and replace", "Fitted new {}", "New {} installed", "{} repaired", "Rebuilt {}", "Put in {}"]
-WRONG = ["{thing} {wrong}", "{thing}: {wrong}", "Found {thing} {wrong}", "{thing} - {wrong}", "{thing} is {wrong}", "Noted {thing} {wrong}"]
-SOON = ["", "", ". Recommend replacing", ". Repair soon", ". Will need attention within 6 months", ". Quote given", ". Keep an eye on it"]
-NOW = [". Do not drive until repaired", " - UNSAFE, repair now", ". Needs immediate attention", ". SAFETY ITEM, fix before driving", ". Repair today"]
-OIL = ["Oil and filter change", "Changed engine oil and filter", "LOF service", "Synthetic oil change", "Engine oil & filter replaced", "Oil service"]
-CRASHES = {
-    "minor": ["Minor damage reported to rear bumper", "Light scratches to left side, no airbags deployed", "Minor front damage. Vehicle driven from scene", "Minor collision, cosmetic damage", "Small dent reported after parking lot accident"],
-    "moderate": ["Moderate damage to right front", "Rear-end collision, moderate damage", "Moderate damage to left side doors", "Damage rated moderate, vehicle towed"],
-    "severe": ["Severe front damage. Airbags deployed", "Rollover reported, airbags deployed", "Total loss declared by insurance company", "Major structural damage reported", "Declared a total loss after collision", "Severe damage, vehicle not drivable"],
-    "not said": ["Accident reported", "Damage reported, details not given", "Vehicle involved in a collision", "Accident reported: vehicle struck an animal", "Damage to rear"],
+DID = ["Replaced {}", "{} replaced", "Installed new {}", "R&R {}", "{} - remove and replace", "Fitted new {}", "New {} installed", "{} repaired", "Rebuilt {}", "Replace {}", "Install {}", "Removed and replaced {}", "Repaired {}", "{} replacement", "{}, replaced",
+       "Replaced worn {}", "{} - new", "Performed {} replacement", "Supplied and installed {}", "Changed {}", "{} was replaced", "Replaced {} with OEM part", "Replaced {} under warranty", "Swapped out {}", "{} R/R", "{} renewed", "Completed {} replacement"]
+OIL = ["Oil and filter change", "Changed engine oil and filter", "LOF service", "Synthetic oil change", "Engine oil & filter replaced", "Oil change", "Oil and filter changed", "Lube, oil and filter", "Changed oil", "5W-30 oil change with filter", "Engine oil replaced", "Full synthetic oil and filter service", "Oil & filter", "Performed oil change"]
+WRONG = ["{thing} {wrong}", "{thing}: {wrong}", "Found {thing} {wrong}", "{thing} - {wrong}", "{thing} is {wrong}", "{thing} ({wrong})", "{thing}, {wrong}", "{thing} appears {wrong}", "Inspected {thing}, {wrong}", "{thing} still {wrong}", "Tech found {thing} {wrong}", "{thing} = {wrong}", "We saw that the {thing} is {wrong}"]
+SOON = ["", "", "", ". Recommend replacing", ". Repair soon", ". Will need attention within 6 months", ". Quote given", ". Replace at next service", ", replace soon", ". Monitor", ". Advise repair", " - recommended", ". Budget for this within a year", ". Estimate $420", ". Not urgent", ". Suggest replacing before winter"]
+NOW = [". Do not drive until repaired", " - UNSAFE, repair now", ". Needs immediate attention", ". SAFETY ITEM, fix before driving", ". Unsafe to drive", " - URGENT", ". Fix immediately", ". Must be repaired before use", ", replace immediately", ". Critical", ". Vehicle should not be driven", ". Repair right away"]
+
+PLACES = ["rear bumper", "front bumper", "left side", "right side", "driver side door", "passenger side", "front end", "rear end", "hood", "roof", "left rear corner", "right front corner", "undercarriage", "trunk", "right rear quarter panel", "left front", "front", "side"]
+HOW = {"minor": ["minor", "light", "slight", "small", "superficial", "cosmetic", "very minor", "low-speed"], "moderate": ["moderate", "medium", "moderate", "mid-level"], "severe": ["severe", "major", "heavy", "extensive", "serious", "very heavy"]}
+CRASH = ["{how} damage to {place}", "{how} {place} damage", "{how} damage reported", "{how} collision reported", "Accident reported, {how} damage", "Accident with {how} damage to {place}", "Collision - {how} - {place}", "Damage: {how}, {place}", "{how} damage, {place}", "Damage severity: {how}",
+         "Vehicle had {how} {place} damage", "{how} accident", "{how} impact to {place}", "Accident/damage: {how} ({place})", "Involved in {how} collision", "{how} accident damage noted on {place}"]
+SEVERE = ["Total loss reported", "Insurance total loss", "Airbags deployed after collision", "Vehicle rolled over", "Frame damage reported", "Fire damage reported", "Totaled in crash", "Disabling damage to {place}", "Total loss declared by insurance company", "Insurer declared vehicle a total loss", "Structural damage found after accident", "Written off by insurer"]
+UNSAID = ["Accident reported", "Damage reported, details not given", "Vehicle involved in a collision", "Damage reported", "Collision reported, {place}", "Damage reported to {place}", "Accident reported: vehicle struck an animal", "Accident reported with another vehicle", "Impact to {place}", "Hit and run reported", "Hail damage reported", "Vehicle hit a fixed object", "Damage noted at auction, {place}", "Accident on record", "Crash reported by police"]
+AFTER = ["Airbags did not deploy", "Vehicle towed", "Vehicle driven away", "Police report filed", "Hit a parked car", "Struck by another vehicle", "Struck a curb", "At an intersection", "No injuries reported", "Repair estimate $2,300", "Vehicle was drivable", "Functional damage", "Case no. 48213", "Repaired by body shop"]
+
+BRANDED = {
+    "salvage": ["salvage", "salvage vehicle", "salvage - insurance", "salvage or total loss"], "rebuilt": ["rebuilt", "reconstructed", "prior salvage, rebuilt", "restored salvage", "rebuilt vehicle"],
+    "flood": ["flood", "water damage", "flood damaged", "flood vehicle", "storm or flood damage"], "lemon": ["lemon", "manufacturer buyback", "lemon law buyback", "returned to manufacturer"],
+    "junk": ["junk", "parts only", "scrap", "destroyed, parts only", "dismantled"], "odometer problem": ["not actual mileage", "odometer rollback", "exceeds mechanical limits", "true mileage unknown", "mileage inconsistent"],
+    "other": ["taxi", "former police vehicle", "theft recovery", "rental", "fleet use", "former taxi", "gray market"],
 }
-BRANDS = {
-    "salvage": ["SALVAGE title issued", "Salvage certificate", "Title branded: Salvage", "Salvage title or certificate issued"],
-    "rebuilt": ["REBUILT title issued", "Title branded: Rebuilt", "Rebuilt/reconstructed title", "Title reissued as rebuilt"],
-    "flood": ["Flood damage title", "Title branded: Water damage", "Title brand: FLOOD", "Flood title issued"],
-    "lemon": ["Manufacturer buyback title", "Lemon law title issued", "Title branded: Lemon buyback"],
-    "junk": ["Junk certificate issued", "Title branded: Junk", "Non-repairable certificate issued"],
-    "odometer problem": ["Title brand: NOT ACTUAL MILEAGE", "Mileage exceeds mechanical limits noted on title", "Odometer discrepancy on title"],
-    "lien": ["Lien reported", "Loan or lien reported, no release on file", "Lien recorded by {bank}", "Active lien: {bank}"],
-    "clean": ["Clean title issued", "Title issued, no brands", "Title issued. Brands: none", "New title issued, no problems reported"],
-    "other": ["Title brand: former taxi", "Title branded: Police use", "Title brand: Exported"],
-}
+BRAND = ["{} title", "{} title issued", "Title branded: {}", "Title brand: {}", "Title: {}", "{} certificate issued", "Brand: {}", "Branded title ({})", "Title marked {}", "{} brand reported", "Title issued with brand: {}", "DMV title - {}", "Title or registration issued, {}", "Title record: {}", "{} title or brand reported", "Branded {}"]
+LIENS = ["Lien reported", "Loan or lien reported, no release on file", "Lien recorded by {bank}", "Lienholder: {bank}", "Loan outstanding to {bank}", "Security interest held by {bank}", "Lien on file: {bank}", "Financed through {bank}, balance owed", "Lien reported by {bank}", "Title held by {bank}", "Open loan with {bank}", "First lien {bank}, not released"]
+CLEANS = ["Clean title issued", "Title issued, no brands", "Title issued. Brands: none", "Clear title", "Clean title", "Title brand: none", "Title transferred, no brands", "Title issued, no problems noted", "Title: clean", "Clear title issued to new owner", "Title issued - clean", "Brands: none"]
+NOTHING = ["No accidents reported", "Accident check: no records found", "Total loss: none reported", "No structural damage reported", "Airbag deployment: none reported", "Open recalls: none", "Salvage auction: no record", "No salvage title found", "Lemon check: OK", "Odometer rollback: none indicated", "Junk record: no", "No flood record", "Theft record: none", "Fire damage: no record",
+           "Accidents: 0", "Not reported as a rental", "No open liens", "Lien released", "Loan paid off, lien released", "Frame damage check: no problem reported", "No title brands found", "Rebuilt title: no", "0 accidents, 0 total loss", "No damage reported to us", "Lien satisfied, title mailed to owner", "Buyback record: none"]
+MEANS = ["A salvage title means an insurer paid out more than the car was worth.", "Moderate damage may affect how the vehicle drives.", "Minor damage is usually only to the paint or trim.", "Severe damage often means the vehicle could not be driven.", "Some repairs are never reported to anyone.", "Total loss: the insurer decided repairs cost too much.",
+         "Rebuilt means a salvage vehicle passed a state inspection.", "Ask a mechanic to check the brakes, engine and transmission.", "Frame damage can be hard to see.", "A branded title can lower the value of a vehicle.", "Flood damage can cause electrical problems years later.", "Accident data comes from many places and may be late.",
+         "Brake pads usually last 30,000 to 70,000 miles.", "An odometer can be replaced legally if a notice is attached.", "Worn tires take longer to stop on a wet road.", "A lien means someone may still be owed money.", "A clean title does not mean a car was never damaged.", "Engine oil should be changed at the interval in the manual.", "Airbags should only be replaced by a trained technician.", "What is a lemon? A car with a problem that could not be fixed."]
+SMALL_PRINT = ["This report is based only on information supplied to us.", "Questions? Call 1-800-555-0142", "See reverse for terms.", "Keep this copy for your records.", "Tires warranted for 60,000 miles.", "All rights reserved.", "Estimates are good for 30 days.", "Thank you for your business", "We accept all major cards.", "Visit us online for coupons.", "Printed on recycled paper",
+               "Hours: Mon-Fri 8-5, Sat 9-1", "Customer copy", "Continued on next page", "END OF REPORT", "Sample document", "For information only", "Prices subject to change without notice.", "Your satisfaction is important to us.", "Tax, title and license extra.", "Oil changes from $39.95 every Tuesday", "Free tire rotation with purchase of four tires", "Not responsible for items left in vehicle."]
+CHECKED = ["Battery tested, good", "Brakes inspected, OK", "Checked all fluids", "Tire pressures set", "No leaks found", "Charging system checked", "Courtesy inspection performed", "Vehicle serviced", "Maintenance inspection completed", "Recommended maintenance performed", "Service estimate given", "Checked lights, all working", "Road test OK", "Multi-point check done", "Brakes checked", "Reset maintenance light", "Vehicle washed", "Customer waiting", "No problems found"]
+SEEN = ["Passed emissions inspection", "State inspection, passed", "Registration renewed", "Safety inspection completed", "Emissions test passed", "Registration issued", "Passed safety inspection", "Odometer reading reported", "Annual inspection", "Registered as personal vehicle", "Inspection sticker issued"]
+MOVED = ["Vehicle sold", "Listed for sale", "New owner reported", "Offered at auction", "Offered for sale", "Purchased by new owner", "Sold at auction", "Dealer inventory", "First owner reported", "Vehicle purchase reported", "Traded in"]
+
 WARRANTIES = {
-    "as is": ["AS IS - NO DEALER WARRANTY", "Sold AS IS. The dealer will not pay for any repairs", "AS-IS, no warranty expressed or implied", "Vehicle is sold as is, buyer pays all repairs", "As is, where is"],
-    "dealer warranty": ["DEALER WARRANTY. The dealer will pay 50% of labor and parts for 30 days", "LIMITED WARRANTY: 90 days or 3,000 miles, engine and transmission", "Dealer warrants the powertrain for 60 days", "30 day dealer warranty, 50/50 on parts and labor", "FULL WARRANTY by dealer for 30 days"],
-    "factory warranty": ["Balance of manufacturer's warranty still applies", "Remaining factory warranty transfers to buyer", "Manufacturer's original warranty has not expired"],
-    "service contract": ["SERVICE CONTRACT purchased by buyer, 24 months", "Extended service contract included, 36 months", "Buyer has bought a service contract"],
+    "as is": ["AS IS - NO DEALER WARRANTY", "Sold AS IS. The dealer will not pay for any repairs", "AS-IS, no warranty expressed or implied", "Vehicle is sold as is, buyer pays all repairs", "AS IS", "Sold as is with no warranty", "No warranty of any kind", "Buyer accepts the vehicle as is", "As-is sale, no returns", "Seller gives no warranty", "As is. Buyer is responsible for all repairs after the sale"],
+    "dealer warranty": ["DEALER WARRANTY. The dealer will pay 50% of labor and parts for 30 days", "LIMITED WARRANTY: 90 days or 3,000 miles, engine and transmission", "Dealer warrants the powertrain for 60 days", "30 day dealer warranty, 50/50 on parts and labor", "Limited dealer warranty, 1,000 miles", "DEALER WARRANTY", "Dealer covers engine and transmission for 3 months", "Dealer pays all covered repairs for 60 days", "Limited warranty, 30 days, drive train only", "Store warranty for 6 months or 6,000 miles"],
+    "factory warranty": ["Balance of manufacturer's warranty still applies", "Remaining factory warranty transfers to buyer", "Factory warranty until 60,000 miles", "Still under manufacturer warranty", "MANUFACTURER'S WARRANTY STILL APPLIES", "Balance of new car warranty included", "Factory powertrain coverage remaining", "Unexpired maker's warranty passes to buyer"],
+    "service contract": ["SERVICE CONTRACT purchased by buyer, 24 months", "Extended service contract included, 36 months", "Service contract added for $1,295", "SERVICE CONTRACT", "Vehicle service contract, 4 years or 48,000 miles", "Extended warranty plan purchased separately", "Buyer elects service contract", "Service plan, 12 months, $100 deductible"],
 }
 SAYS = {
-    "accidents": ["never been in an accident", "no accidents", "one small fender bender, fixed", "accident free", "has never been hit", "was rear ended once but fixed right"],
-    "title": ["clean title in hand", "title is clean", "rebuilt title, drives great", "clean title", "salvage title due to hail", "have title, ready to sign over"],
-    "owners": ["one owner", "second owner", "I'm the original owner", "1 owner", "only two owners since new", "bought it new"],
-    "service": ["all service records", "oil changed every 5,000 miles", "dealer maintained", "just had the brakes done", "always serviced on time", "new tires last month", "timing belt already done"],
-    "condition": ["runs and drives great", "needs nothing", "cold A/C, no leaks", "minor scratches", "no rust", "excellent condition", "no mechanical issues", "check engine light is just a sensor", "very clean inside and out"],
+    "accidents": ["never been in an accident", "no accidents", "one small fender bender, fixed", "accident free", "has never been hit", "zero accidents", "no wrecks", "never wrecked", "clean accident history", "was in a minor accident last year", "bumped in a parking lot, bumper replaced", "no accident history", "one prior accident, professionally repaired", "not a single accident", "never damaged"],
+    "title": ["clean title in hand", "title is clean", "rebuilt title, drives great", "clean title", "salvage title due to hail", "clear title", "title in hand", "clean Texas title", "has a rebuilt title", "no lien, title in my name", "title is lost but can be replaced", "clean and clear title", "bank has the title", "salvage title"],
+    "owners": ["one owner", "second owner", "I'm the original owner", "1 owner", "only two owners since new", "one owner car", "single owner", "I am the third owner", "owned by my grandmother", "2 owners", "one-owner vehicle", "same owner since 2014", "had it for six years"],
+    "service": ["all service records", "oil changed every 5,000 miles", "dealer maintained", "just had the brakes done", "always serviced on time", "new tires last month", "service records available", "well maintained", "regular maintenance", "new battery and alternator", "recent brakes and rotors", "just serviced", "records since new", "new timing belt at 90k", "maintained by a mechanic", "fresh oil change", "transmission rebuilt last year"],
+    "condition": ["runs and drives great", "needs nothing", "cold A/C, no leaks", "minor scratches", "no rust", "excellent condition", "no mechanical issues", "check engine light is just a sensor", "runs like new", "great condition", "everything works", "A/C needs a recharge", "small dent on the door", "drives smooth", "no warning lights", "interior is spotless", "needs a little work", "some rust on the bottom", "ready to go", "engine is strong", "mechanically sound", "sold with a bad transmission"],
 }
-CLAIMED = ["{k}k miles", "{n} miles", "only {k}k original miles", "{n} mi", "{k}xxx miles", "low miles, just {n}", "odometer shows {n}"]
-NOTHING = ["No accidents reported", "Accident check: no records found", "Total loss: none reported", "No structural damage reported", "Airbag deployment: none reported", "Open recalls: none", "Salvage auction: no record", "Flood check: no record found"]
-SMALL_PRINT = ["This report is based only on information supplied to us.", "Not every accident is reported. Have a mechanic inspect the vehicle.", "Questions? Call 1-800-555-0142", "See reverse for terms.", "Keep this copy for your records.",
-               "Tires warranted for 60,000 miles.", "Salvage, rebuilt and flood titles must be disclosed by law.", "All rights reserved.", "An accident can be reported months after it happens.", "Estimates are good for 30 days."]
-MONTHS = "January February March April May June July August September October November December".split()
+CLAIMED = ["{k}k miles", "{n} miles", "only {k}k original miles", "{n} mi", "{k}xxx miles", "low miles, just {n}", "{k},xxx miles", "{k}K", "around {k}k miles", "{n} original miles", "has {n} miles on it", "just turned {k}k", "miles: {n}", "{n} highway miles", "under {k}k miles", "low mileage ({n})", "with {n} miles"]
+FILLER = ["Leather, sunroof, backup camera", "Bluetooth and heated seats", "Come see it today", "Cash only", "Serious buyers only", "Moving, must sell", "Financing available from $199/mo", "Will not answer 'is this available'", "V6, automatic, front wheel drive", "Third row seating", "Gray with black interior", "Located near the airport", "Gets 30 mpg", "Price is firm", "Call or text any time",
+          "Trades welcome", "Tow package", "Has two keys", "Great first car", "Kelley Blue Book is higher", "Reason for selling: new baby", "All wheel drive", "Apple CarPlay", "Selling for a friend", "No low offers please", "Test drives by appointment", "Open Sunday 11 to 4", "Two sets of floor mats", "Garage kept", "Ask for Dale"]
+CARS_WORDS = [["Repair order", "Invoice", "RO", "Work order", "Service invoice", "Repair estimate and invoice"], ["Mileage", "Odometer", "Miles in", "Odo", "Mileage in", "Odometer in", "Miles", "Current miles"], ["Date", "Date in", "Completed", "Invoice date", "Service date", "Date of service", "Closed"]]
+
+# Words that only the final test uses. If one turned up here, the test would no longer be a test.
+HELD_BACK = re.compile(r"^(put in |noted |oil service$|odometer shows|damage to rear$|small dent reported after|damage rated moderate|severe damage, vehicle not|salvage title or certificate|title reissued as|flood title issued$|title branded: lemon buyback|non-repairable cert|odometer discrepancy|active lien|"
+                       r"new title issued, no problems reported|title brand: exported|as is, where is|full warranty by dealer|manufacturer's original warranty has not|buyer has bought|was rear ended once|have title, ready|bought it new|timing belt already|very clean inside)|keep an eye on it|repair today|flood check: no record found", re.I)
 
 
 class Page:
@@ -109,54 +160,106 @@ class Page:
 class Hand:
     """How one document is written: its dates, numbers and habits stay the same all the way through."""
 
-    def __init__(self, rng, pile, real):
+    def __init__(self, rng, pile, real, ordinary):
         self.rng, self.pile, self.real = rng, pile, real
-        self.layout = 3 if pile == "test" else rng.randrange(3)
-        self.dates, self.far = rng.randrange(6), rng.randrange(5)
-        self.gap = rng.choice(["  ", " | ", " ", " - ", "   ", "\t"])
-        self.colon = rng.choice([": ", ": ", " ", " - ", ":  "])
+        self.ordinary = [line for at, line in enumerate(ordinary) if (at % 7 == 0) == (pile == "check")]
+        self.dates = self.option(9)
+        self.miles_style, self.bare = rng.randrange(5), rng.random() < 0.5
+        self.gap = self.pick(["  ", " ", "   ", " | ", " - ", "\t", ", ", "    ", " / "])
+        self.colon = rng.choice([": ", ": ", " ", " - ", ":  ", ":", " = ", "\t"])
         self.metric = rng.random() < 0.04
+        self.noise = rng.choice([0, 0, 0.04, 0.1, 0.25])
+
+    def option(self, count):
+        """One of several layouts. The last one is only for the check pile, which uses it half the time."""
+        if self.pile == "check" and self.rng.random() < 0.5:
+            return count - 1
+        return self.rng.randrange(count - 1)
 
     def pick(self, words):
-        """The last wording of every list is saved for the test pile, which uses it half the time."""
-        if len(words) < 3:
+        """The last seventh of every list is only for the check pile, which uses it half the time."""
+        if len(words) < 6:
             return self.rng.choice(words)
-        if self.pile == "test" and self.rng.random() < 0.5:
-            return words[-1]
-        return self.rng.choice(words[:-1])
+        kept = max(1, len(words) // 7)
+        if self.pile == "check" and self.rng.random() < 0.5:
+            return self.rng.choice(words[-kept:])
+        return self.rng.choice(words[:-kept])
 
     def date(self, date):
         month = MONTHS[date.month - 1]
-        words = [f"{date:%m/%d/%Y}", f"{month} {date.day}, {date.year}", f"{date:%Y-%m-%d}", f"{date.day} {month[:3]} {date.year}", f"{date.month}/{date.day}/{date:%y}", f"{month[:3]} {date.day}, {date.year}"][self.dates]
+        words = [f"{date:%m/%d/%Y}", f"{month} {date.day}, {date.year}", f"{date:%Y-%m-%d}", f"{date.day} {month[:3]} {date.year}", f"{date.month}/{date.day}/{date:%y}", f"{month[:3]} {date.day}, {date.year}", f"{date:%m-%d-%Y}", f"{date.month}/{date.day}/{date.year}", f"{month[:3]}. {date.day}, {date.year}"][self.dates]
         return (words, "date", date.isoformat())
 
-    def miles(self, miles, date, bare=False):
+    def miles(self, miles, date, unit=False):
         value = {"reading": miles, "unit": "miles", "date": date.isoformat()}
         if self.metric:
             value |= {"reading": round(miles * 1.609344), "unit": "km"}
-        n, unit = value["reading"], ("km", "km") if self.metric else ("mi", "miles")
-        words = [f"{n:,} {unit[0]}", f"{n:,} {unit[1]}", f"{n} {unit[0]}", f"{n:,}", f"{n}"][self.far if bare else self.far % 3]
-        return (words, "mileage", value)
+        n, units = value["reading"], ("km", "km", "KM") if self.metric else ("mi", "miles", "mi.")
+        if self.bare and not unit and not self.metric:
+            return (f"{n:,}" if self.miles_style % 2 else f"{n}", "mileage", value)
+        return ([f"{n:,} {units[0]}", f"{n:,} {units[1]}", f"{n} {units[0]}", f"{n:,}{units[0]}", f"{n:,} {units[2].rstrip('.')}"][self.miles_style], "mileage", value)
 
-    def repair(self, part, date):
-        words = self.pick(DID).format(self.pick(PARTS[part][0]))
+    def repair(self, date):
+        rng = self.rng
+        if rng.random() < 0.2:
+            return (self.pick(OIL), "repairs", {"part": "oil change", "date": date.isoformat()})
+        part = rng.choice(list(PARTS))
+        words = self.pick(PARTS[part][2]) if rng.random() < 0.25 else self.pick(DID).format(self.pick(PARTS[part][0]))
+        if rng.random() < 0.06:
+            words += rng.choice([" (2)", " x4", ", both sides", ", customer supplied part", " per customer request"])
         return (words[0].upper() + words[1:], "repairs", {"part": part, "date": date.isoformat()})
 
-    def problem(self, part):
-        if self.real.get(part) and self.rng.random() < 0.35:
+    def problem(self, part=None, joined=None):
+        part = part or self.rng.choice(list(PARTS))
+        if self.real.get(part) and not joined and self.rng.random() < 0.2:
             return (self.rng.choice(self.real[part]), "problems", {"part": part, "urgent": False})
-        words = self.pick(WRONG).format(thing=self.pick(PARTS[part][0]), wrong=self.pick(PARTS[part][1]))
+        thing, wrong = self.pick(PARTS[part][0]), self.pick(PARTS[part][1])
         urgent = self.rng.random() < 0.3
-        return (words[0].upper() + words[1:] + self.pick(NOW if urgent else SOON), "problems", {"part": part, "urgent": urgent})
+        end = self.pick(NOW if urgent else SOON)
+        if joined:  # A table: what it is, what was found, and how soon to fix it.
+            words = f"{thing}{joined}{wrong}" + (joined + end.strip(" .,-") if end else "")
+        else:
+            words = self.pick(WRONG).format(thing=thing, wrong=wrong) + end
+        return (words[0].upper() + words[1:], "problems", {"part": part, "urgent": urgent})
+
+    def crash(self, how, date):
+        rng = self.rng
+        if how == "not said" or how == "severe" and rng.random() < 0.4:
+            words = self.pick(UNSAID if how == "not said" else SEVERE).format(place=self.pick(PLACES))
+        else:
+            words = self.pick(CRASH).format(how=rng.choice(HOW[how]), place=self.pick(PLACES))
+        words = words[0].upper() + words[1:]
+        for _ in range(rng.choice([0, 0, 1, 1, 2])):
+            words += rng.choice([". ", ". ", ", ", "; "]) + self.pick(AFTER)
+        return (words, "accidents", {"severity": how, "date": date.isoformat()})
 
     def brand(self, kind, date):
-        return (self.pick(BRANDS[kind]).format(bank=self.rng.choice(BANKS)), "titles", {"kind": kind, "date": date.isoformat()})
+        rng = self.rng
+        if kind in ("lien", "clean"):
+            words = self.pick(LIENS if kind == "lien" else CLEANS).format(bank=rng.choice(BANKS))
+        else:
+            name = rng.choice(BRANDED[kind])
+            words = self.pick(BRAND).format(rng.choice([name, name, name.upper(), name.capitalize()]))
+        if words[0].islower():
+            words = words[0].upper() + words[1:]
+        return (words, "titles", {"kind": kind, "date": date.isoformat()})
 
     def vin(self, car):
         return (car["vin"], "vins", car["vin"])
 
     def money(self, dollars):
-        return (self.rng.choice([f"${dollars:,}", f"${dollars}", f"${dollars:,}.00"]), "price", dollars)
+        return (self.rng.choice([f"${dollars:,}", f"${dollars}", f"${dollars:,}.00", f"$ {dollars:,}"]), "price", dollars)
+
+    def phone(self):
+        a, b = self.rng.randint(200, 989), self.rng.randint(100, 199)
+        return self.rng.choice([f"({a}) 555-0{b}", f"{a}-555-0{b}", f"{a}.555.0{b}", f"555-0{b}"])
+
+    def aside(self):
+        """A line that is not a fact about the car, whatever it looks like."""
+        rng = self.rng
+        return rng.choice([lambda: rng.choice(self.ordinary), lambda: rng.choice(self.ordinary), lambda: self.pick(SMALL_PRINT), lambda: self.pick(NOTHING), lambda: self.pick(MEANS), lambda: self.pick(MEANS), lambda: f"Page {rng.randint(1, 9)} of {rng.randint(9, 12)}",
+                           lambda: f"{rng.choice(['Phone', 'Tel', 'Call', 'Fax'])} {self.phone()}", lambda: f"{rng.choice(['Stock no.', 'Control number', 'Ref', 'Account', 'Tag', 'Hat'])} {rng.randint(100, 999999)}",
+                           lambda: f"{rng.choice(['MPG', 'Engine', 'Cylinders', 'Doors', 'Horsepower'])}: {rng.choice(['27/36', '2.4L', '6', '4', '185'])}", lambda: f"{rng.randint(100, 9999)} {rng.choice(['Main St', 'Oak Ave', 'Route 9', 'Elm Blvd'])}, {rng.choice(TOWNS)}, {rng.choice(SHORT)} {rng.randint(10000, 99999)}"])()
 
 
 def make_vin(rng):
@@ -171,23 +274,23 @@ def make_vin(rng):
 def history(rng):
     """One car's life, decided before any paper is written about it."""
     make = rng.choice(list(CARS))
-    built = rng.randint(2003, 2023)
-    most = rng.choice([5, 9, 14, 14, 40])
+    built = rng.randint(2002, 2024)
+    most = rng.choice([3, 5, 9, 14, 14, 30])
     date, miles, events = datetime.date(built, rng.randint(1, 12), rng.randint(1, 28)), rng.randint(4, 40), []
-    a_year = rng.randint(6_000, 17_000)
+    a_year = rng.randint(4_000, 19_000)
     while len(events) < most:
-        gap = rng.randint(40, 200 if most == 40 else 700)
+        gap = rng.randint(30, 200 if most == 30 else 800)
         date += datetime.timedelta(days=gap)
         if date >= datetime.date(2026, 12, 1):
             break
         miles += max(50, int(gap / 365 * a_year * rng.uniform(0.6, 1.4)))
-        kind = rng.choices(["service", "inspection", "sale", "accident", "title"], [6, 3, 1, 1, 1])[0]
-        events.append({"kind": kind, "date": date, "miles": miles, "place": f"{rng.choice(TOWNS)}, {rng.choice(STATES)}", "shop": rng.choice(SHOPS), "part": rng.choice(list(PARTS)), "crash": rng.choice(list(CRASHES)), "brand": rng.choice(list(BRANDS))})
+        kind = rng.choices(["service", "inspection", "sale", "accident", "title"], [6, 2, 1, 1.5, 1.5])[0]
+        events.append({"kind": kind, "date": date, "miles": miles, "town": rng.choice(TOWNS), "state": rng.randrange(len(STATES)), "shop": rng.choice(SHOPS), "crash": rng.choice(["minor", "moderate", "severe", "not said"]), "brand": rng.choice([*BRANDED, "lien", "clean", "clean"])})
     if len(events) > 3 and rng.random() < 0.12:  # Somebody rolled the miles back.
         for event in events[rng.randint(2, len(events) - 1):]:
             event["miles"] = max(1_000, event["miles"] - rng.randint(20_000, 60_000))
     return {"make": make, "model": rng.choice(CARS[make]) + rng.choice(TRIMS), "year": built, "vin": make_vin(rng), "events": events, "miles": events[-1]["miles"] if events else miles,
-            "owners": 1 + sum(e["kind"] == "sale" for e in events), "price": rng.randint(20, 380) * 100 - rng.choice([0, 1, 5, 50])}
+            "owners": 1 + sum(e["kind"] == "sale" for e in events), "price": rng.randint(15, 420) * 100 - rng.choice([0, 0, 1, 5, 50])}
 
 
 def name(car):
@@ -195,89 +298,148 @@ def name(car):
 
 
 def happened(hand, event):
-    """What one line of a history report says, besides the date and miles."""
-    rng = hand.rng
+    """What one line of a history says, besides the date and miles. Often it says more than one thing."""
+    rng, date = hand.rng, event["date"]
+    said = []
     if event["kind"] == "accident":
-        return (hand.pick(CRASHES[event["crash"]]), "accidents", {"severity": event["crash"], "date": event["date"].isoformat()})
-    if event["kind"] == "title":
-        return hand.brand(event["brand"], event["date"])
-    if event["kind"] == "sale":
-        return hand.pick(["Vehicle sold", "Listed for sale", "New owner reported", "Loan paid off, lien released", "Offered at auction"])
-    if event["kind"] == "inspection":
-        return hand.pick(["Passed emissions inspection", "State inspection, passed", "Registration renewed", "Safety inspection completed", "Emissions test passed"])
-    return hand.repair(event["part"], event["date"]) if rng.random() < 0.7 else hand.pick(["Vehicle serviced", "Maintenance inspection completed", "Recommended maintenance performed", "Service estimate given"])
+        said.append(hand.crash(event["crash"], date))
+    elif event["kind"] == "title":
+        said.append(hand.brand(event["brand"], date))
+        if rng.random() < 0.2:
+            said.append(hand.pick(["Registration issued or renewed", "Loan paid off, lien released", "Owner moved to a new address", "Title number changed"]))
+    elif event["kind"] == "sale":
+        said.append(hand.pick(MOVED))
+    elif event["kind"] == "inspection":
+        said.append(hand.pick(SEEN))
+    else:
+        for _ in range(rng.choice([1, 1, 1, 2, 2, 3])):
+            said.append(hand.repair(date) if rng.random() < 0.75 else hand.pick(CHECKED))
+    join = rng.choice([". ", ". ", ", ", "; ", " / ", "\n"])
+    return [piece for at, thing in enumerate(said) for piece in ([join] if at else []) + [thing]]
+
+
+def place(hand, event):
+    town, state = event["town"], event["state"]
+    return hand.rng.choice([f"{town}, {STATES[state]}", f"{town}, {SHORT[state]}", STATES[state], event["shop"], f"{event['shop']}, {town}", hand.pick(SOURCES), SHORT[state], f"{event['shop']}, {town}, {STATES[state]}. {hand.phone()}"])
+
+
+def top_lines(hand, car, extra=()):
+    """The lines that say which car and when, in any order."""
+    rng = hand.rng
+    lines = [[f"{rng.choice(['', '', 'Vehicle: ', 'Year/Make/Model: ', 'Car: '])}{name(car)}"], [f"{rng.choice(['VIN', 'VIN', 'VIN', 'Vehicle Identification Number', 'VIN#', 'Vehicle ID', 'Serial no.', ''])}{hand.colon}".lstrip(": -=\t"), hand.vin(car)], *extra]
+    for words in ("License plate", "Color", "Engine", "Body style", "Customer", "Drive type", "Country of assembly", "Stock number"):
+        if rng.random() < 0.12:
+            lines.append([f"{words}{hand.colon}{rng.choice(['4KLM209', 'Blue', '2.5L I4', 'Sedan 4 door', rng.choice(NAMES), 'FWD', 'United States', str(rng.randint(1000, 99999))])}"])
+    rng.shuffle(lines)
+    return lines
+
+
+def write(hand, page, lines):
+    """Writes some lines, sometimes two to a line, as forms do."""
+    side = hand.rng.random() < 0.25
+    for at, line in enumerate(lines):
+        page(*line, end=hand.gap if side and at % 2 == 0 and at + 1 < len(lines) else "\n")
 
 
 def report(hand, car, page):
     rng = hand.rng
-    page(hand.pick(["VEHICLE HISTORY REPORT", "Vehicle History", "AutoRecord Vehicle Report", "Car History Summary", "Full Vehicle Record"]))
+    page(hand.pick(["VEHICLE HISTORY REPORT", "Vehicle History", "AutoRecord Vehicle Report", "Car History Summary", "History report", "Ownership and history", "Vehicle background check", "What we found about this car", "Report summary", "Reported events", "Vehicle record search"]))
     if rng.random() < 0.3:
-        page(f"{rng.choice(['Report run', 'Printed', 'Report date'])}{hand.colon}{hand.date(datetime.date(2026, 12, rng.randint(1, 24)))[0]}")
-    page(name(car))
-    page(f"{rng.choice(['VIN', 'VIN', 'Vehicle Identification Number', 'VIN#'])}{hand.colon}", hand.vin(car))
+        page(f"{rng.choice(['Report run', 'Printed', 'Report date', 'Generated', 'As of', 'Data through'])}{hand.colon}{hand.date(datetime.date(2026, 12, rng.randint(1, 24)))[0]}")
     count, many = car["owners"], "s" * (car["owners"] > 1)
-    page((hand.pick([f"Owners on record: {count}", f"{count} previous owner{many}", f"Number of owners: {count}", f"{count}-owner vehicle", f"Owner count {count}"]), "owners", count))
-    if not any(e["kind"] == "accident" for e in car["events"]):
-        for words in rng.sample(NOTHING, rng.randint(1, 4)):
+    owners = (hand.pick([f"Owners on record: {count}", f"{count} previous owner{many}", f"Number of owners: {count}", f"{count}-owner vehicle", f"Owners: {count}", f"{count} owner{many}", f"Previous owners: {count}", f"{count} owner{many} reported", f"This car has had {count} owner{many}", f"Total owners {count}", f"Estimated owners: {count}", f"{count} registered owner{many}"]), "owners", count)
+    write(hand, page, top_lines(hand, car, [[owners]] if rng.random() < 0.85 else []))
+    crashed, branded = any(e["kind"] == "accident" for e in car["events"]), any(e["kind"] == "title" for e in car["events"])
+    for words in rng.sample(NOTHING, rng.randint(0, 5)):
+        # A report doesn't say "no accidents" about a car it lists one for.
+        if not (crashed and re.search("accident|damage|total", words, re.I)) and not (branded and re.search("title|brand|lien|salvage|lemon|junk", words, re.I)):
             page(words)
     page()
-    if hand.layout == 0:  # One table with everything in it.
-        if rng.random() < 0.7:
-            page(hand.gap.join(["Date", "Odometer", "Source", "Comments"]))
-        for event in car["events"]:
-            where = [event["place"], hand.gap] if rng.random() < 0.6 else []
-            page(hand.date(event["date"]), hand.gap, hand.miles(event["miles"], event["date"], bare=True), hand.gap, *where, happened(hand, event))
-    elif hand.layout == 1:  # A section for each kind of record.
-        sections = [(["Odometer", "Mileage history", "Odometer records"], None), (["Title history", "Titles", "Title and brand records"], "title"), (["Accidents and damage", "Damage history", "Collision records"], "accident"), (["Service history", "Maintenance records", "Service"], "service")]
+    layout = hand.option(6)
+    if layout == 1:  # A section for each kind of record.
+        sections = [(["Odometer", "Mileage history", "Odometer records", "Odometer readings", "Mileage"], None), (["Title history", "Titles", "Title and brand records", "Title information", "Ownership and titles"], "title"),
+                    (["Accidents and damage", "Damage history", "Collision records", "Accident history", "Damage reports"], "accident"), (["Service history", "Maintenance records", "Service", "Service and repair", "Work done"], "service"), (["Other records", "Inspections", "Registration"], "inspection")]
         rng.shuffle(sections)
-        for heads, kind in sections:
-            page(rng.choice(heads))
+        heads = rng.random() < 0.5
+        for names, kind in sections:
+            page(rng.choice(names))
             found = [e for e in car["events"] if kind in (None, e["kind"])]
+            if heads and found:
+                page(hand.gap.join(["Date", *(["Odometer", "Source"] if kind is None else rng.choice([["State", "Record"], ["Details"], ["What happened"], ["Source", "Description"]]))]))
             for event in found:
                 if kind is None:
-                    page(hand.date(event["date"]), hand.gap, hand.miles(event["miles"], event["date"], bare=True), hand.gap, rng.choice(["Service facility", "Title office", "Inspection station", event["place"]]))
+                    row = [[hand.date(event["date"])], [hand.miles(event["miles"], event["date"])], *([[place(hand, event)]] if rng.random() < 0.7 else [])]
                 else:
-                    place = [event["place"].split(", ")[1], hand.gap] if rng.random() < 0.6 else []
-                    page(hand.date(event["date"]), hand.gap, *place, happened(hand, event))
+                    row = [[hand.date(event["date"])], *([[place(hand, event)]] if rng.random() < 0.5 else []), happened(hand, event)]
+                page(*[piece for at, cell in enumerate(row) for piece in ([hand.gap] if at else []) + cell])
             if not found:
-                page(rng.choice(["None reported", "No records", "Nothing on file"]))
+                page(hand.pick(["None reported", "No records", "Nothing on file", "No data", "0 records found", "None", "No events reported"]))
             page()
-    elif hand.layout == 2:  # Sentences.
-        for event in car["events"]:
-            page("On ", hand.date(event["date"]), rng.choice([" at ", ", with ", ", odometer "]), hand.miles(event["miles"], event["date"]), hand.colon, happened(hand, event), ".")
-    else:  # A block for each record, miles first.
-        for event in car["events"]:
-            page(hand.miles(event["miles"], event["date"]))
-            page(hand.date(event["date"]))
-            page(event["shop"], ", ", event["place"])
-            page(happened(hand, event))
+        return
+    # Otherwise every event is one record: a row, a sentence, or a small block.
+    columns = rng.choice([["date", "miles", "place", "what"], ["date", "place", "miles", "what"], ["date", "miles", "what"], ["date", "what", "miles"], ["miles", "date", "what"], ["place", "date", "miles", "what"], ["date", "miles", "what", "place"], ["date", "place", "what", "miles"]])
+    if layout == 5:
+        columns = rng.choice([["what", "date", "miles"], ["place", "miles", "date", "what"], ["what", "miles", "date", "place"]])
+    if layout in (0, 5) and rng.random() < 0.6:
+        page(hand.gap.join({"date": "Date", "miles": rng.choice(["Odometer", "Miles", "Mileage"]), "place": rng.choice(["Source", "Location", "Reported by"]), "what": rng.choice(["Comments", "Details", "Record", "Event"])}[column] for column in columns))
+    if layout == 3 and columns[0] == "miles":
+        columns = ["date", "miles", "place", "what"]  # Blocks that start with the miles are kept for the final test.
+    words = {"date": rng.choice(["Date", "Reported", "On"]), "miles": rng.choice(["Mileage", "Odometer", "Miles"]), "place": rng.choice(["Source", "Location", "By"]), "what": rng.choice(["Details", "Event", "Comments", "Record"])}
+    for event in car["events"]:
+        cells = {"date": [hand.date(event["date"])], "miles": [hand.miles(event["miles"], event["date"])], "place": [place(hand, event)], "what": happened(hand, event)}
+        if rng.random() < 0.08:
+            cells["miles"] = [rng.choice(["", "---", "n/a", "not reported"])]
+        if layout in (0, 5):
+            page(*[piece for at, column in enumerate(columns) for piece in ([hand.gap] if at else []) + cells[column]])
+        elif layout == 2:
+            when, miles = cells["date"], [hand.miles(event["miles"], event["date"], unit=True)]
+            page(*rng.choice([["On ", *when, " at ", *miles, hand.colon], [*when, " (", *miles, "): "], ["In ", STATES[event["state"]], " on ", *when, ", with ", *miles, ": "], [*when, ", odometer ", *miles, ". "]]), *cells["what"], ".")
+        elif layout == 3:
+            for column in columns:
+                page(*cells[column])
             page()
+        else:
+            for column in columns:
+                page(f"{words[column]}{hand.colon}", *cells[column])
+            page(rng.choice(["", "-----", "", "* * *"]))
 
 
 def invoice(hand, car, page):
     rng = hand.rng
     events = [e for e in car["events"] if e["kind"] == "service"][-rng.randint(1, 4):] or car["events"][-1:]
+    layout, table = hand.option(6), rng.random() < 0.2
+    if table:  # A log: one line a visit.
+        page(hand.pick(["Service history", "Maintenance log", "Service records", "Repair history", "Maintenance record", "Work history", "Service log"]))
+        write(hand, page, top_lines(hand, car))
+        if rng.random() < 0.6:
+            page(hand.gap.join(["Date", "Miles", rng.choice(["Work done", "Service", "Description"])]))
+        for event in [e for e in car["events"] if e["kind"] in ("service", "inspection")] or events:
+            page(hand.date(event["date"]), hand.gap, hand.miles(event["miles"], event["date"]), hand.gap, *happened(hand, {**event, "kind": "service"}))
+        return
     for event in events:
-        when, miles = hand.date(event["date"]), hand.miles(event["miles"], event["date"], bare=True)
+        date = event["date"]
         page(event["shop"])
-        page(f"{rng.randint(100, 9999)} {rng.choice(['Main St', 'Oak Ave', 'Route 9'])}, {event['place']}   Phone (555) 555-01{rng.randint(10, 99)}")
-        page(f"{rng.choice(['Invoice', 'Repair order', 'RO #', 'Work order'])} {rng.randint(10_000, 99_999)}")
-        top = [[f"{rng.choice(['Date', 'Date in', 'Completed'])}{hand.colon}", when], [f"{hand.pick(['Mileage', 'Odometer', 'Miles in', 'Odo', 'Mileage in/out'])}{hand.colon}", miles], [name(car)], [f"VIN{hand.colon}", hand.vin(car)]]
-        rng.shuffle(top)
-        for at, line in enumerate(top):
-            page(*line, end=hand.gap if hand.layout == 0 and at % 2 == 0 else "\n")
+        if rng.random() < 0.7:
+            page(f"{rng.randint(100, 9999)} {rng.choice(['Main St', 'Oak Ave', 'Route 9'])}, {event['town']}, {SHORT[event['state']]}{hand.gap}{rng.choice(['Phone ', 'Tel ', ''])}{hand.phone()}")
+        page(f"{hand.pick(CARS_WORDS[0])} {rng.choice(['', '#', 'no. '])}{rng.randint(1_000, 999_999)}")
+        write(hand, page, top_lines(hand, car, [[f"{hand.pick(CARS_WORDS[2])}{hand.colon}", hand.date(date)], [f"{hand.pick(CARS_WORDS[1])}{hand.colon}", hand.miles(event["miles"], date)]]))
+        if rng.random() < 0.35:
+            wrong = rng.choice([word for part in PARTS.values() for word in part[1]])
+            page(f"{hand.pick(['Customer states', 'Customer concern', 'Complaint', 'Reason for visit', 'Concern', 'Customer says'])}{hand.colon}{hand.pick(['noise when braking', 'check engine light on', 'car will not start', 'vibration at speed', 'pulls to one side', f'something is {wrong}', 'burning smell'])}")
+        if rng.random() < 0.4:
+            page(hand.gap.join(rng.choice([["Description", "Amount"], ["Qty", "Part", "Price"], ["Labor", "Parts", "Total"], ["Work performed"], ["Services"]])))
         total = 0
-        for part in rng.sample(list(PARTS), rng.randint(1, 5)):
-            cost = rng.randint(40, 1400)
+        for at in range(rng.randint(1, 6)):
+            cost = rng.randint(20, 1400)
             total += cost
-            fact = hand.repair(part, event["date"])
-            page(*{0: (fact, f"{hand.gap}${cost}.00"), 1: ("1", hand.gap, fact, f"{hand.gap}parts {cost * 0.6:.2f}{hand.gap}labor {cost * 0.4:.2f}"), 2: ("- ", fact), 3: (f"Line {rng.randint(1, 9)}: customer states noise. Tech: ", fact, ".")}[hand.layout])
-        if rng.random() < 0.5:
-            page((hand.pick(OIL), "repairs", {"part": "oil change", "date": event["date"].isoformat()}))
+            fact = hand.repair(date) if rng.random() < 0.85 else hand.pick(CHECKED)
+            page(*[(fact, hand.gap, f"${cost}.00"), (str(rng.randint(1, 4)), hand.gap, fact, f"{hand.gap}parts {cost * 0.6:.2f}{hand.gap}labor {cost * 0.4:.2f}"), (rng.choice(["- ", "* ", "• "]), fact), (fact,), (f"{at + 1}. ", fact, "."), (f"{rng.choice(['Correction', 'Repair', 'Work performed', 'Service'])}{hand.colon}", fact)][layout])
         if rng.random() < 0.45:
-            page(hand.pick(["Customer declined: ", "Recommended, not done: ", "Tech notes: ", "Still needs: ", "Not repaired today: "]), hand.problem(rng.choice(list(PARTS))))
-        page(f"{rng.choice(['Total', 'Amount due', 'Paid'])} ${total}.00")
-        page(hand.pick([f"Next oil change due at {event['miles'] + 5000:,} miles", "Parts and labor guaranteed 12 months or 12,000 miles", "Thank you for your business", "Old parts returned on request", f"Next service: {event['miles'] + 7500} mi"]))
+            page(hand.pick(["Customer declined: ", "Recommended, not done: ", "Tech notes: ", "Still needs: ", "Declined today: ", "Advised customer: ", "Future repairs: ", "Not done at this visit: ", "Needs: ", "Found during inspection: "]), hand.problem())
+        for words in rng.sample(["Shop supplies $4.50", "Tax $12.38", "Hazardous waste fee $3.00", "Discount -$10.00", "Labor rate $120/hr", "Coupon applied"], rng.randint(0, 3)):
+            page(words)
+        page(f"{rng.choice(['Total', 'Amount due', 'Paid', 'Grand total', 'Balance'])} ${total:,}.00")
+        page(hand.pick([f"Next oil change due at {event['miles'] + 5000:,} miles", "Parts and labor guaranteed 12 months or 12,000 miles", "Thank you for your business", "Old parts returned on request", f"Next service: {event['miles'] + 7500} mi", f"Return at {event['miles'] + 3000:,} mi or in 6 months", f"Due next: {event['miles'] + 6000:,}"]))
         page()
 
 
@@ -285,113 +447,157 @@ def inspection(hand, car, page):
     rng = hand.rng
     last = car["events"][-1]
     date = last["date"] + datetime.timedelta(days=rng.randint(1, 25))
-    page(hand.pick(["PRE-PURCHASE INSPECTION", "Vehicle Inspection Report", "Multi-point inspection", "Used car check", "Condition report"]))
-    top = [[rng.choice(SHOPS)], [name(car)], [f"VIN{hand.colon}", hand.vin(car)], [rng.choice(["Date", "Inspected on", "Inspection date"]), hand.colon, hand.date(date)], [hand.pick(["Odometer", "Mileage", "Miles", "Current mileage"]), hand.colon, hand.miles(car["miles"] + rng.randint(1, 90), date, bare=True)]]
-    rng.shuffle(top)
-    for line in top:
-        page(*line)
+    page(hand.pick(["PRE-PURCHASE INSPECTION", "Vehicle Inspection Report", "Multi-point inspection", "Used car check", "Inspection results", "Mechanic's report", "Buyer's inspection", "Vehicle health check", "Inspection checklist"]))
+    write(hand, page, [[rng.choice(SHOPS)], *top_lines(hand, car, [[f"{rng.choice(['Date', 'Inspected on', 'Inspection date', 'Performed'])}{hand.colon}", hand.date(date)], [f"{hand.pick(['Odometer', 'Mileage', 'Miles', 'Current mileage', 'Odometer reading', 'Mileage at inspection'])}{hand.colon}", hand.miles(car["miles"] + rng.randint(1, 90), date)]])])
     page()
-    bad = set(rng.sample(list(PARTS), rng.randint(0, 6)))
-    for part in rng.sample(list(PARTS), len(PARTS)):
-        thing = hand.pick(PARTS[part][0]).capitalize()
-        if part in bad:
-            fact = hand.problem(part)
-            page(*{0: (f"{part.capitalize()}{hand.gap}{rng.choice(['FAIL', 'Poor', 'Needs work'])}{hand.gap}", fact), 1: (f"{rng.choice(['[X]', '(x)', '☒'])} ", fact), 2: (fact, "."), 3: (f"{part.upper()}\n  Result: needs work\n  Notes: ", fact)}[hand.layout])
-        elif rng.random() < 0.8:
-            page({0: f"{part.capitalize()}{hand.gap}{rng.choice(['PASS', 'Good', 'OK'])}", 1: f"{rng.choice(['[ ]', '( )', '☐'])} {thing} {hand.pick(PARTS[part][1])}", 2: f"{thing} {rng.choice(['checked, no problems found', 'in good condition', 'working as it should', 'at 7 mm, good'])}.", 3: f"{part.upper()}\n  Result: good"}[hand.layout])
-    page(hand.pick(["Inspector: J. Ortiz", "This inspection is not a warranty.", f"Road tested {rng.randint(3, 12)} miles", "Inspected by a certified technician", "We checked 120 points."]))
+    bad = [hand.rng.choice(list(PARTS)) for _ in range(rng.randint(0, 7))]
+    good = [part for part in PARTS if part not in bad and rng.random() < 0.7]
+    layout = hand.option(7)
+    fine = lambda part: f"{hand.pick(PARTS[part][0]).capitalize()}{rng.choice([', no problems found', ' in good condition', ' working as it should', ' at 7 mm, good', ' OK', ': good', ' checked', ' - no issues', ' 8/32 tread'])}"
+    if layout in (0, 1, 6):  # A row for each part, or a box to tick.
+        pass_word, fail_word = rng.choice([("PASS", "FAIL"), ("OK", "ATTN"), ("Good", "Poor"), ("Green", "Red"), ("Good", "Needs work"), ("5", "1"), ("Satisfactory", "Unsatisfactory")])
+        on, off = rng.choice([("[X]", "[ ]"), ("(x)", "( )"), ("☒", "☐"), ("[x]", "[]"), ("YES", "NO")])
+        for part, is_bad in rng.sample(rows := [(p, True) for p in bad] + [(p, False) for p in good], len(rows)):
+            if layout == 0:
+                page(part.capitalize(), hand.gap, fail_word if is_bad else pass_word, *([hand.gap, hand.problem(part)] if is_bad else rng.choice([[], [], [hand.gap, "no remarks"]])))
+            elif layout == 1:
+                page(f"{on if is_bad else off} ", hand.problem(part) if is_bad else hand.pick(WRONG[:6]).format(thing=hand.pick(PARTS[part][0]), wrong=hand.pick(PARTS[part][1])))
+            else:
+                page(*([hand.problem(part), hand.gap, fail_word] if is_bad else [fine(part), hand.gap, pass_word]))
+    elif layout in (2, 3):  # What needs work, then what doesn't. Sometimes as a table.
+        sections = [("bad", hand.pick(["Needs attention", "Problems found", "Items to repair", "Recommended repairs", "Failed", "Repairs needed", "Concerns"])), ("good", hand.pick(["Passed", "No problems", "Checked and OK", "In good order", "Good", "Items that passed", "Nothing needed"]))]
+        rng.shuffle(sections)
+        table = hand.gap if layout == 3 and len(hand.gap) > 1 else None
+        for which, head in sections:
+            page(head)
+            if which == "bad" and table and rng.random() < 0.6:
+                page(table.join(["Item", rng.choice(["Finding", "Condition"]), rng.choice(["When", "Priority"])]))
+            for part in bad if which == "bad" else good:
+                page(rng.choice(["", "- "]) if not table else "", hand.problem(part, table) if which == "bad" else fine(part))
+            if not bad and which == "bad":
+                page("None")
+    elif layout == 4:  # Sentences.
+        for part, is_bad in rng.sample(rows := [(p, True) for p in bad] + [(p, False) for p in good], len(rows)):
+            page(hand.problem(part) if is_bad else fine(part), end=rng.choice([". ", ".\n"]))
+        page()
+    else:
+        for part, is_bad in rng.sample(rows := [(p, True) for p in bad] + [(p, False) for p in good], len(rows)):
+            page(f"{part.capitalize()}{hand.colon}", hand.problem(part) if is_bad else rng.choice(["good", "OK", "no problems", "fine", "passed"]))
+    page(hand.pick([f"Inspector: {rng.choice(NAMES)}", "This inspection is not a warranty.", f"Road tested {rng.randint(3, 12)} miles", "Inspected by a certified technician", "We checked 120 points.", f"Technician {rng.choice(NAMES)}", "Test drive completed, no unusual noises"]))
 
 
 def listing(hand, car, page):
     rng = hand.rng
     claimed = car["miles"] if rng.random() < 0.8 else max(9_000, car["miles"] - rng.randint(15_000, 50_000))
     dollars = car["price"]
-    price = (rng.choice([f"${dollars:,}", f"${dollars}", f"asking ${dollars:,}", f"${dollars:,} obo", f"{dollars} firm", f"${dollars / 1000:g}k"]), "price", dollars)
+    price = (hand.pick([f"${dollars:,}", f"${dollars}", f"asking ${dollars:,}", f"${dollars:,} obo", f"{dollars} firm", f"${dollars // 100 / 10:g}k" if dollars % 100 == 0 else f"${dollars:,}", f"${dollars:,} or best offer", f"${dollars:,}.00", f"only ${dollars:,}", f"${dollars:,} cash"]), "price", dollars)
     miles = (hand.pick(CLAIMED).format(k=claimed // 1000, n=f"{claimed:,}" if rng.random() < 0.7 else claimed), "claims", {"about": "mileage"})
-    lines = [[(hand.pick(SAYS[about]), "claims", {"about": about})] for about in rng.choices(list(SAYS), k=rng.randint(1, 6))]
-    filler = ["Leather, sunroof, backup camera", "Bluetooth and heated seats", "Come see it today", "Cash only", "Serious buyers only", "Moving, must sell", "Financing available from $199/mo", "Will not answer 'is this available'"]
-    join = rng.choice([". ", ", ", " - ", "! ", "\n"])
-    talk = [piece for line in lines for piece in (*line, join, *([rng.choice(filler), join] if rng.random() < 0.3 else []))]
-    if hand.layout == 0:
-        page(f"{name(car)} - ", price)
-        page(miles, join, *talk)
-        page(f"Text 555-01{rng.randint(10, 99)}, no lowballers.")
-    elif hand.layout == 1:
-        page(name(car))
-        page("Price: ", price)
-        page("Mileage: ", miles)
-        for line in lines:
-            page(rng.choice(["* ", "- ", "• "]), *line)
-        page(rng.choice(filler))
-    elif hand.layout == 2:
-        page(f"Selling my {name(car)}, ", miles, join, *talk, "first ", price, " takes it")
-    else:
-        page(f"FOR SALE  {name(car).upper()}")
-        for line in lines:
-            page(*line)
-        page(rng.choice(filler))
-        page(miles)
-        page(price, f"   Located in {rng.choice(TOWNS)}")
-    if rng.random() < 0.3:
+    claims = [(words[0].upper() + words[1:] if rng.random() < 0.5 else words, "claims", {"about": about}) for about, words in ((about, hand.pick(SAYS[about])) for about in rng.choices(list(SAYS), k=rng.randint(1, 8)))]
+    things = claims + [miles] * (rng.random() < 0.85) + rng.sample(FILLER, rng.randint(0, 6)) + [hand.aside() for _ in range(rng.choice([0, 0, 0, 1, 2]))]
+    rng.shuffle(things)
+    layout = hand.option(5)
+    first = {0: [[f"{name(car)}{rng.choice([' - ', ', ', ' '])}", price]], 1: [[name(car)], [f"{rng.choice(['Price', 'Asking', 'Price: ', 'PRICE'])}{hand.colon}", price]], 2: [[f"{rng.choice(['Selling my ', 'For sale: ', 'FS: ', 'Up for sale is my '])}{name(car)}."]], 3: [[price, hand.gap, name(car)]], 4: [[f"FOR SALE  {name(car).upper()}"]]}[layout]
+    for line in first:
+        page(*line)
+    join = hand.pick([". ", ", ", "\n", "! ", ".\n", " - ", "; ", "\n* ", " / "])
+    if join == "\n* ":
+        page("* ", end="")
+    page(*[piece for at, thing in enumerate(things) for piece in ([join] if at else []) + [thing]])
+    if layout in (2, 4):
+        page(*rng.choice([["first ", price, " takes it"], ["Price is ", price], ["I want ", price, " for it"], [price]]))
+    if rng.random() < 0.35:
         page(f"VIN{hand.colon}", hand.vin(car))
 
 
 def terms(hand, car, page):
     rng = hand.rng
-    page(["BUYERS GUIDE", "Bill of Sale", "USED VEHICLE SALE TERMS", "Purchase Agreement"][hand.layout])
-    page(rng.choice([name(car), f"Vehicle: {name(car)}", f"{car['make']} {car['model']} {car['year']}"]), hand.gap, f"VIN{hand.colon}", hand.vin(car))
-    ticked = rng.choice(list(WARRANTIES))
-    on, off = rng.choice([("[X]", "[ ]"), ("(x)", "( )"), ("☒", "☐"), ("YES", "NO"), ("[x]", "[]")])
+    page(hand.pick(["BUYERS GUIDE", "Bill of Sale", "USED VEHICLE SALE TERMS", "Purchase Contract", "Sales contract", "Vehicle purchase order", "Retail order for a used vehicle", "Dealer paperwork", "Sale agreement"]))
+    lines = top_lines(hand, car)
+    ticked, layout = rng.choice(list(WARRANTIES)), hand.option(5)
+    on, off = rng.choice([("[X]", "[ ]"), ("(x)", "( )"), ("☒", "☐"), ("YES", "NO"), ("[x]", "[]"), ("X", "_"), ("(X)", "(_)")])
+    price = [f"{hand.pick(['Sale price', 'Price', 'Total cash price', 'Vehicle price', 'Cash price of vehicle', 'Selling price', 'Purchase price'])}{hand.colon}", hand.money(car["price"])]
+    offers = []
     for kind in rng.sample(list(WARRANTIES), len(WARRANTIES)):
         words = hand.pick(WARRANTIES[kind])
-        if kind == ticked:
-            page(*([f"{on} "] if hand.layout != 1 else []), (words, "warranty", {"kind": kind}))
-        elif hand.layout != 1:
-            page(f"{off} {words}")
-    page(hand.pick(["Sale price", "Price", "Total cash price", "Vehicle price", "Agreed price"]), hand.colon, hand.money(car["price"]))
-    page(f"Documentation fee{hand.colon}${rng.randint(50, 500)}")
+        fact = (words, "warranty", {"kind": kind})
+        if layout in (0, 1):  # Boxes, ticked and not.
+            offers.append([f"{on} ", fact] if kind == ticked else [f"{off} {words}"])
+        elif kind == ticked:
+            offers.append([rng.choice(["Warranty", "Warranty terms", "Coverage"]) + hand.colon if layout == 2 else "", fact, "." if layout == 3 else ""])
+        elif layout == 4:
+            offers.append([f"{kind.capitalize()}{hand.colon}{rng.choice(['no', 'not offered', 'none', 'N/A'])}"])
+    extra = [[f"{rng.choice(['Documentation fee', 'Doc fee', 'Title fee', 'Registration', 'Sales tax'])}{hand.colon}${rng.randint(20, 900)}"] for _ in range(rng.randint(0, 3))]
     if rng.random() < 0.4:
-        page(f"Deposit received{hand.colon}${rng.randint(1, 10) * 100}")
-    page(hand.pick(["Ask the dealer to put all promises in writing.", "Buyer signature ____________", "Spoken promises are difficult to enforce.", "The information on this form is part of any contract to buy this vehicle."]))
+        extra.append([f"{rng.choice(['Deposit received', 'Down payment', 'Trade-in allowance', 'Amount financed'])}{hand.colon}${rng.randint(1, 40) * 100}"])
+    blocks = [lines, offers, [price, *extra] if rng.random() < 0.8 else extra, [[rng.choice(hand.ordinary)] for _ in range(rng.randint(0, 4))]]
+    if rng.random() < 0.3:
+        rng.shuffle(blocks)
+    for block in blocks:
+        for line in block:
+            page(*line)
+    page(hand.pick(["Ask the dealer to put all promises in writing.", "Buyer signature ____________", "Spoken promises are difficult to enforce.", "The information on this form is part of any contract to buy this vehicle.", "Signed by both parties", "Seller ____________ Date ________", "Buyer has read and understands this form."]))
 
 
 def title(hand, car, page):
     rng = hand.rng
-    kind, date = rng.choice(list(BRANDS)), car["events"][-1]["date"]
-    value = {"kind": kind, "date": date.isoformat()}
-    stamp = {"clean": rng.choice(["BRAND: NONE", "BRANDS: NONE", "NO BRANDS"]), "lien": f"LIENHOLDER: {rng.choice(BANKS)}", "odometer problem": rng.choice(["ODOMETER NOT ACTUAL", "BRAND: NOT ACTUAL MILEAGE"])}.get(kind, rng.choice([f"BRAND: {kind.upper()}", f"{kind.upper()} VEHICLE", f"BRANDED {kind.upper()}"]) if kind != "other" else "BRAND: FORMER TAXI")
-    mark = (stamp if hand.layout != 2 else stamp.title(), "titles", value)
-    page(f"STATE OF {rng.choice(STATES).upper()}")
-    page(hand.pick(["CERTIFICATE OF TITLE", "Certificate of Title to a Motor Vehicle", "VEHICLE TITLE", "Certificate of ownership"]))
-    page(rng.choice(["", "VIN ", "VEHICLE ID NUMBER "]), hand.vin(car), f"{hand.gap}{car['year']}{hand.gap}{car['make'].upper()}{hand.gap}{car['model'].upper()}")
-    page(rng.choice(["ODOMETER ", "MILEAGE ", "ODOMETER READING "]), hand.miles(car["miles"], date, bare=True), end=rng.choice(["\n", hand.gap]))
-    page(rng.choice(["ISSUED ", "DATE OF ISSUE ", "TITLE DATE "]), hand.date(date))
-    page(*[[mark], ["Remarks  ", mark], [mark], ["*** ", mark, " ***"]][hand.layout])
+    kind, date = rng.choice([*BRANDED, "lien", "lien", "clean", "clean"]), car["events"][-1]["date"]
+    if rng.random() < 0.5:
+        mark = hand.brand(kind, date)
+    else:  # The short form that is stamped or typed in a box.
+        stamp = {"clean": ["BRAND: NONE", "BRANDS: NONE", "NO BRANDS", "TITLE STATUS: CLEAR"], "lien": [f"LIENHOLDER: {rng.choice(BANKS)}", f"FIRST LIEN {rng.choice(BANKS)}", f"LIEN HOLDER NAME: {rng.choice(BANKS)}"]}.get(kind)
+        brand = rng.choice(BRANDED.get(kind, [""])).upper()
+        mark = (rng.choice(stamp or [f"BRAND: {brand}", f"{brand} VEHICLE", brand, f"TITLE BRAND {brand}", f"REMARKS: {brand}", f"LEGEND: {brand}"]), "titles", {"kind": kind, "date": date.isoformat()})
+    state = rng.randrange(len(STATES))
+    page(rng.choice([f"STATE OF {STATES[state].upper()}", STATES[state], f"{STATES[state].upper()} DEPARTMENT OF MOTOR VEHICLES", f"{STATES[state]} Motor Vehicle Division"]))
+    page(hand.pick(["CERTIFICATE OF TITLE", "Certificate of Title to a Motor Vehicle", "VEHICLE TITLE", "TITLE CERTIFICATE", "Motor vehicle title", "CERTIFICATE OF TITLE FOR A VEHICLE", "Title"]))
+    lines = [[rng.choice(["", "VIN ", "VEHICLE ID NUMBER ", "IDENTIFICATION NO. ", "VIN: "]), hand.vin(car), f"{hand.gap}{car['year']}{hand.gap}{car['make'].upper()}{hand.gap}{car['model'].upper()}"],
+             [rng.choice(["ODOMETER ", "MILEAGE ", "ODOMETER READING ", "ODOMETER: ", "Odometer "]), hand.miles(car["miles"], date), rng.choice(["", "", " ACTUAL", " A"])], [rng.choice(["ISSUED ", "DATE OF ISSUE ", "TITLE DATE ", "ISSUE DATE: ", "Date issued "]), hand.date(date)], rng.choice([[mark], ["*** ", mark, " ***"], ["Remarks  ", mark], [mark]]),
+             [f"{rng.choice(['OWNER', 'NAME OF OWNER', 'REGISTERED OWNER'])} {rng.choice(NAMES).upper()}"], [f"{rng.choice(['CONTROL NO.', 'TITLE NO.', 'DOCUMENT'])} {rng.randint(10**7, 10**9)}"]]
     if kind != "lien":
-        page(rng.choice(["LIENHOLDER: NONE", f"FIRST LIEN: {rng.choice(BANKS)}   RELEASED 03/02/2019", "NO LIENS RECORDED"]))
-    page(f"CONTROL NO. {rng.randint(10**8, 10**9)}")
+        lines.append([rng.choice(["LIENHOLDER: NONE", f"FIRST LIEN: {rng.choice(BANKS)}   RELEASED {rng.randint(1, 12):02}/02/2019", "NO LIENS RECORDED", "LIEN: NONE", f"LIEN RELEASED BY {rng.choice(BANKS).upper()}"])])
+    rng.shuffle(lines)
+    for line in lines:
+        page(*line)
 
 
 def unrelated(hand, car, page):
     rng = hand.rng
-    lines = [f"Paid ${rng.randint(2, 90)}.00", f"Policy {rng.randint(10**7, 10**8)}", f"Milk 3.49  Bread 2.99  Total {rng.randint(5, 90)}.48", "Call the school about Tuesday.", f"Table for {rng.randint(2, 9)} at 7:30", "Soup of the day 6.50", f"Order {rng.randint(1000, 99999)} shipped",
-             f"Balance due ${rng.randint(20, 900)}", "Return library books.", f"Room {rng.randint(100, 900)}, second floor", "Thank you for shopping with us", "Dear neighbor, the street will be closed on Friday."]
-    page(["Parking receipt", "Electric bill", "Grocery Outlet", "Meeting notes"][hand.layout])
-    for line in rng.sample(lines, rng.randint(2, 6)):
+    lines = [f"Paid ${rng.randint(2, 90)}.00", f"Policy {rng.randint(10**7, 10**8)}", f"Milk 3.49  Bread 2.99  Total {rng.randint(5, 90)}.48", "Call the school about Tuesday.", f"Table for {rng.randint(2, 9)} at 7:30", f"{rng.choice(['Soup', 'Salad', 'Iced tea', 'Sandwich', 'Coffee'])} ${rng.randint(2, 14)}", f"Order {rng.randint(1000, 99999)} shipped",
+             f"Balance due ${rng.randint(20, 900)}", "Return library books.", f"Room {rng.randint(100, 900)}, second floor", "Dear neighbor, the street will be closed on Friday.", f"Date{hand.colon}{rng.randint(1, 12)}/{rng.randint(1, 28)}/2026", hand.pick(SMALL_PRINT)] + rng.sample(hand.ordinary, 12)
+    page(hand.pick(["Parking receipt", "Electric bill", "Grocery receipt", "Class notes", "Dinner menu", "Rental agreement", "Letter", "Phone bill", "Shopping list", "Event program"]))
+    for line in rng.sample(lines, rng.randint(2, 14)):
         page(line)
 
 
 MAKERS = {"history report": report, "repair record": invoice, "inspection": inspection, "listing": listing, "sale terms": terms, "title": title, "not about a car": unrelated}
-SHARE = [28, 20, 16, 15, 11, 8, 2]
+SHARE = [27, 18, 18, 14, 10, 8, 5]
 SLIPS = {"O": "0", "0": "O", "l": "1", "1": "l", "I": "l", "5": "S", "S": "5", "B": "8", "e": "c", ",": "."}
 
 
-def looks(rng, text, facts, photo):
-    """Wrapped lines, capitals, small print, and the slips of a machine reading a photo. The marks move along with the text."""
-    if rng.random() < 0.12:
-        text = "".join(c.upper() if len(c.upper()) == 1 else c for c in text)
+def looks(hand, text, facts, photo):
+    """Lines that aren't facts, pages that start halfway, wrapped lines, capitals, and the slips of a machine reading a photo. The marks move along."""
+    rng = hand.rng
+    ends = [at + 1 for at, c in enumerate(text) if c == "\n"]
+    if rng.random() < 0.25 and len(ends) > 6:  # The second page of something, or a page that breaks off.
+        cuts = [0, *ends]
+        start, end = rng.choice([(rng.choice(cuts[: len(cuts) // 2]), len(text)), (0, rng.choice(cuts[len(cuts) // 2:]))])
+        text = text[start:end]
+        facts[:] = [{**fact, "start": fact["start"] - start, "end": fact["end"] - start} for fact in facts if fact["start"] >= start and fact["end"] <= end]
+    ends = [at + 1 for at, c in enumerate(text) if c == "\n" and not any(fact["start"] < at + 1 < fact["end"] for fact in facts)]
+    for at in reversed(ends):
+        if rng.random() < hand.noise:
+            extra = hand.aside() + "\n"
+            text = text[:at] + extra + text[at:]
+            for fact in facts:
+                if fact["start"] >= at:
+                    fact["start"] += len(extra)
+                    fact["end"] += len(extra)
+    case = rng.random()
+    if case < 0.15:
+        change = str.upper if case < 0.1 else str.lower
+        text = "".join(change(c) if len(change(c)) == 1 else c for c in text)
     if rng.random() < 0.4:  # A narrow page. A line break takes the place of a space, so nothing moves.
-        width, letters, start = rng.randint(45, 100), list(text), 0
+        width, letters, start = rng.randint(35, 110), list(text), 0
         while start + width < len(letters):
             line = text.find("\n", start, start + width)
             space = text.rfind(" ", start, start + width)
@@ -400,34 +606,27 @@ def looks(rng, text, facts, photo):
             start = (line if line >= 0 else space if space > start else start + width) + 1
         text = "".join(letters)
     if photo:
-        text = "".join(SLIPS.get(c, c) if rng.random() < 0.012 else c for c in text)
-    inside = [False] * (len(text) + 1)
-    for fact in facts:
-        for at in range(fact["start"] + 1, fact["end"]):
-            inside[at] = True
-    places = [at + 1 for at, c in enumerate(text) if c == "\n" and not inside[at + 1]]
-    for at in sorted(rng.sample(places, min(len(places), rng.choice([0, 0, 1, 1, 2, 3]))), reverse=True):
-        extra = rng.choice([rng.choice(SMALL_PRINT), f"Page {rng.randint(1, 9)} of {rng.randint(9, 12)}", rng.choice(NOTHING)]) + "\n"
-        text = text[:at] + extra + text[at:]
-        for fact in facts:
-            if fact["start"] >= at:
-                fact["start"] += len(extra)
-                fact["end"] += len(extra)
+        slips = rng.choice([0.004, 0.012, 0.025])
+        text = "".join(SLIPS.get(c, c) if rng.random() < slips else c for c in text)
     return text
 
 
-def make(number, seed, real):
+def make(number, seed, real, ordinary):
     rng = random.Random(f"{seed}-{number}")
-    pile = "test" if number % 12 == 0 else "check" if number % 12 == 1 else "train"
+    pile = "check" if number % 12 == 1 else "train"
     car = history(rng)
     while not car["events"]:
         car = history(rng)
     kind = rng.choices(list(MAKERS), SHARE)[0]
-    page = Page()
-    MAKERS[kind](Hand(rng, pile, real[pile]), car, page)
+    while True:
+        page, hand = Page(), Hand(rng, pile, real[pile], ordinary)
+        MAKERS[kind](hand, car, page)
+        if not any(HELD_BACK.search(page.text[fact["start"]:fact["end"]]) for fact in page.facts):
+            break
     photo = rng.random() < 0.2
-    text = looks(rng, page.text, page.facts, photo)
-    return {"id": f"made-{seed}-{number}", "pile": pile, "kind": kind, "photo": photo, "text": text, "facts": sorted(page.facts, key=lambda fact: fact["start"])}
+    facts = sorted(page.facts, key=lambda fact: fact["start"])
+    text = looks(hand, page.text, facts, photo)
+    return {"id": f"made-{seed}-{number}", "pile": pile, "kind": kind, "photo": photo, "text": text, "facts": facts}
 
 
 def own_words(path):
@@ -436,7 +635,7 @@ def own_words(path):
     for line in open(path, encoding="utf-8") if path else []:
         entry = json.loads(line)
         first = re.split(r"(?<=[.!?])\s", entry["text"])[0].strip(" .")
-        if entry["source"] == "complaints" and 25 <= len(first) <= 140 and not re.search(r"contact|owns|recall|purchased|\bTL\b|\*", first, re.I):
+        if entry["source"] == "complaints" and 25 <= len(first) <= 140 and not re.search(r"contact|owns|recall|purchased|\bTL\b|\*", first, re.I) and not HELD_BACK.search(first):
             found[entry["pile"]][entry["part"]].append(first)
     return found
 
@@ -449,6 +648,7 @@ if __name__ == "__main__":
     parser.add_argument("--real")
     options = parser.parse_args()
     real = own_words(options.real)
+    ordinary = (pathlib.Path(__file__).parent / "ordinary.txt").read_text(encoding="utf-8").splitlines()
     with open(options.out, "w", encoding="utf-8", newline="\n") as file:
         for number in range(options.count):
-            file.write(json.dumps(make(number, options.seed, real), ensure_ascii=False) + "\n")
+            file.write(json.dumps(make(number, options.seed, real, ordinary), ensure_ascii=False) + "\n")

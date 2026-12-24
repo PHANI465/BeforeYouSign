@@ -40,8 +40,15 @@ describe("which date goes with what", () => {
     const facts = page("Date: 5/2/2014\nOdometer: 14,210\nNew battery installed\nFront brake pads replaced", [["date", "5/2/2014"], ["mileage", "14,210"], ["repairs:electrical", "New battery installed"], ["repairs:brakes", "Front brake pads replaced"]]);
     expect([...facts.mileage, ...facts.repairs].map(({ date }) => date)).toEqual(["2014-05-02", "2014-05-02", "2014-05-02"]);
   });
-  test("none, when the only date is further down", () => {
+  test("none, when a history's only date is further down", () => {
     expect(page("SALVAGE title issued\nNext record\n01/02/2020", [["titles:salvage", "SALVAGE title issued"], ["date", "01/02/2020"]]).titles[0]!.date).toBe("");
+  });
+  test("the one above in a history that writes the date first, even when the next record's date is closer", () => {
+    const facts = page("1/2/2020\nDayton\nOil change\n10,000 mi\n3/4/2021\nPlano\nInspection\n20,000 mi", [["date", "1/2/2020"], ["mileage", "10,000 mi"], ["date", "3/4/2021"], ["mileage", "20,000 mi"]]);
+    expect(facts.mileage.map(({ date }) => date)).toEqual(["2020-01-02", "2021-03-04"]);
+  });
+  test("the only one on a title, even when it's further down", () => {
+    expect(page("BRAND: SALVAGE\nOwner Kim\nISSUED 01/02/2020", [["titles:salvage", "BRAND: SALVAGE"], ["date", "01/02/2020"]], "title").titles[0]!.date).toBe("2020-01-02");
   });
 });
 
@@ -71,9 +78,12 @@ test("marks on the made-up papers become the right facts, each found on its page
     const marks = made.map(({ field, value, start, end }) => ({ start, end, label: typeof value !== "object" || field === "mileage" ? field : `${field}:${value.part ?? value.kind ?? value.severity ?? value.about}${value.urgent ? ":now" : ""}` }));
     const facts = checkFacts(factsFrom([{ file: 1, page: 1, text, kind, marks }], [{ name: "paper" }]), [asFile(text)]);
     expect(facts.files[0]!.kind).toBe(kind);
+    // Some papers are cut off before a record's date, and then there's no telling what it was.
+    const dates = new Set(made.filter(({ field }) => field === "date").map(({ value }) => value as unknown as string));
     for (const field of ["mileage", "titles", "accidents", "repairs"] as const) {
-      const wanted = made.filter((fact) => fact.field === field).map(({ value }) => value.date);
-      expect(facts[field].map(({ date }) => date), `${field} in ${text}`).toEqual(wanted);
+      const wanted = made.filter((fact) => fact.field === field).map(({ value }) => value.date!);
+      expect(facts[field]).toHaveLength(wanted.length);
+      wanted.forEach((date, i) => dates.has(date) && expect(facts[field][i]!.date, `${field} in ${text}`).toBe(date));
       expect(facts[field].every(({ proof }) => proof === "found")).toBe(true);
     }
   }

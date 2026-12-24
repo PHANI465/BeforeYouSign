@@ -40,7 +40,10 @@ FIELDS = [
 ]
 LABELS = ["nothing", *[f"{at}-{field}" for field in FIELDS for at in "BI"], *[f"kind:{kind}" for kind in KINDS], *[f"part:{part}" for part in PARTS]]
 NUMBER = {label: at for at, label in enumerate(LABELS)}
-LONGEST = 1024  # A page. Longer papers are read a page at a time.
+LONGEST = 1024  # About a page. Longer papers are read in parts.
+GROUPS = ["nothing", *dict.fromkeys(field.split(":")[0] for field in FIELDS)]
+IN_GROUP = [[at for at, label in enumerate(LABELS) if (label[2:].split(":")[0] if label[1:2] == "-" else label) == group] for group in GROUPS]
+FLOORS = [0, 0.5, 0.6, 0.7, 0.8, 0.9]
 
 
 def field_of(fact):
@@ -60,6 +63,23 @@ def pieces(tokenizer, text):
             start += 1
         places.append((start, end))
     return read["input_ids"], places
+
+
+def split(tokenizer, text, start=0):
+    """Where each part of a long text starts and ends. parts() in src/files/pieces.ts does the same on the site."""
+    if len(tokenizer(text, truncation=False)["input_ids"]) <= LONGEST:
+        return [(start, start + len(text))]
+    middle = len(text) // 2
+    cut = next((at for at in (text.rfind("\n", 0, middle + 1), text.find("\n", middle), text.rfind(" ", 0, middle + 1)) if 0 < at < len(text) - 1), middle - 1) + 1
+    return split(tokenizer, text[:cut], start) + split(tokenizer, text[cut:], start + cut)
+
+
+def in_parts(tokenizer, paper):
+    """A paper as the model will read it: whole, or as several shorter ones."""
+    places = split(tokenizer, paper["text"])
+    if len(places) == 1:
+        return [paper]
+    return [{**paper, "text": paper["text"][start:end], "facts": [{**fact, "start": fact["start"] - start, "end": fact["end"] - start} for fact in paper["facts"] if fact["start"] >= start and fact["end"] <= end]} for start, end in places]
 
 
 def lesson(tokenizer, entry):
@@ -104,65 +124,102 @@ def stack(rows, fill):
     return torch.tensor([row + [fill] * (longest - len(row)) for row in rows])
 
 
-def spans(text, places, labels):
-    """Puts the labelled pieces back together as facts."""
+def spans(text, places, chances):
+    """Puts the pieces back together as facts, with how sure the model is of each. Every piece has a chance for every label.
+
+    The pieces of a fact first agree on what it is, such as an accident, and then decide together which kind. If each
+    piece chose for itself, one accident could end up as five.
+    """
+    groups = torch.stack([chances[:, members].sum(-1) for members in IN_GROUP], -1)
+    sure, best = groups.max(-1)
+    begins = torch.tensor([label.startswith("B-") for label in LABELS])
+    starting = torch.stack([chances[:, [at for at in members if begins[at]]].sum(-1) for members in IN_GROUP], -1)
+    sure, best, starting = sure.tolist(), best.tolist(), starting.tolist()
     found = []
-    for (start, end), label in zip(places[1:], labels[1:]):
-        if start == end or label[1:2] != "-":
+    for spot, (start, end) in enumerate(places):
+        group = best[spot]
+        if spot == 0 or start == end or group == 0:
             continue
-        kind = label[2:]
-        # A new fact starts at a B. A changed kind halfway through a fact does too, unless it's in the middle of a word.
-        if label[0] == "B" or not found or found[-1][2] != kind or text[found[-1][1]:start].strip():
-            found.append([start, end, kind])
+        if not found or found[-1][2] != group or starting[spot][group] > sure[spot] / 2 or text[found[-1][1]:start].strip():
+            found.append([start, end, group, [spot]])
         else:
             found[-1][1] = end
-    trimmed = []
-    for start, end, kind in found:
-        words = text[start:end]
-        start += len(words) - len(words.lstrip(" \n\t.,:|-"))
-        trimmed.append((start, start + len(text[start:end].rstrip(" \n\t.,:|-")), kind))
-    return trimmed
+            found[-1][3].append(spot)
+    facts = []
+    for start, end, group, spots in found:
+        kinds = collections.Counter()
+        for label, chance in zip(IN_GROUP[group], chances[spots][:, IN_GROUP[group]].sum(0).tolist()):
+            kinds[LABELS[label][2:]] += chance
+        start, end = trim(text, start, end)
+        if start < end:
+            facts.append((start, end, kinds.most_common(1)[0][0], sum(sure[spot] for spot in spots) / len(spots)))
+    return facts
+
+
+def trim(text, start, end):
+    """Without the spaces and full stops around the words, so that those don't decide whether an answer is right."""
+    while start < end and text[start] in " \n\t.,:;|-":
+        start += 1
+    while end > start and text[end - 1] in " \n\t.,:;|-":
+        end -= 1
+    return start, end
 
 
 def read(model, tokenizer, texts, budget=24_000):
     """For each text: the label of the whole, by group, and the facts found."""
-    lessons = [dict(zip(("ids", "places"), pieces(tokenizer, text))) for text in texts]
+    places = [(at, start, end) for at, text in enumerate(texts) for start, end in split(tokenizer, text)]
+    lessons = [dict(zip(("ids", "places"), pieces(tokenizer, texts[at][start:end]))) for at, start, end in places]
     kinds = [NUMBER[f"kind:{kind}"] for kind in KINDS]
     parts = [NUMBER[f"part:{part}"] for part in PARTS]
-    answers = [None] * len(texts)
+    found = [None] * len(places)
     for group in batches(lessons, budget, None):
         ids = stack([lessons[at]["ids"] for at in group], tokenizer.pad_token_id).to(model.device)
         with torch.inference_mode(), torch.autocast(model.device.type, torch.float16, enabled=model.device.type == "cuda"):
             scores = model(input_ids=ids, attention_mask=(ids != tokenizer.pad_token_id).long()).logits
-        best = scores.argmax(-1).tolist()
+        chances = scores.float().softmax(-1).cpu()
         kind, part = scores[:, 0, kinds].argmax(-1).tolist(), scores[:, 0, parts].argmax(-1).tolist()
         for row, at in enumerate(group):
-            names = [LABELS[label] for label in best[row][: len(lessons[at]["ids"])]]
-            answers[at] = {"kind": KINDS[kind[row]], "part": PARTS[part[row]], "facts": spans(texts[at], lessons[at]["places"], names)}
+            text, start, end = places[at]
+            facts = spans(texts[text][start:end], lessons[at]["places"], chances[row][: len(lessons[at]["ids"])])
+            found[at] = {"kind": KINDS[kind[row]], "part": PARTS[part[row]], "facts": [(a + start, b + start, label, sure) for a, b, label, sure in facts]}
+    answers = [None] * len(texts)
+    for (text, _, _), answer in zip(places, found):
+        # The first part says what kind of paper it is.
+        answers[text] = answer if answers[text] is None else {**answers[text], "facts": answers[text]["facts"] + answer["facts"]}
     return answers
 
 
-def score_papers(papers, answers):
-    """Counts a fact as right only if its words and its kind are both exactly right."""
-    right, extra, missed = collections.Counter(), collections.Counter(), collections.Counter()
+def score_papers(papers, answers, floor=0.0):
+    """How many facts were found, and how many of the found ones are correct.
+
+    "exactly" needs the same words and kind. "roughly" also allows a fact cut a little short or long, which still puts
+    the right thing in front of a person.
+    """
+    counts = collections.defaultdict(collections.Counter)
     whole = 0
     for paper, answer in zip(papers, answers):
-        text = paper["text"]
-        # The same trimming as the answers get, so a full stop doesn't decide it.
-        wanted = set()
-        for fact in paper["facts"]:
-            words = text[fact["start"]:fact["end"]]
-            start = fact["start"] + len(words) - len(words.lstrip(" \n\t.,:|-"))
-            wanted.add((start, fact["start"] + len(words.rstrip(" \n\t.,:|-")), field_of(fact)))
-        got = set(answer["facts"])
-        for group, counter in ((wanted & got, right), (got - wanted, extra), (wanted - got, missed)):
-            counter.update(kind.split(":")[0] for _, _, kind in group)
+        wanted = {(*trim(paper["text"], fact["start"], fact["end"]), field_of(fact)) for fact in paper["facts"]}
+        got = {(start, end, kind) for start, end, kind, sure in answer["facts"] if sure >= floor}
         whole += wanted == got
-    table = {}
-    for field in [*sorted(right | extra | missed), "all"]:
-        r, e, m = (sum(c.values()) if field == "all" else c[field] for c in (right, extra, missed))
-        table[field] = {"found": round(100 * r / max(1, r + m), 1), "correct": round(100 * r / max(1, r + e), 1), "facts": r + m}
-    return {"facts": table, "papers with no mistake": round(100 * whole / len(papers), 1), "right kind of paper": round(100 * sum(a["kind"] == p["kind"] for a, p in zip(answers, papers)) / len(papers), 1)}
+        touches = lambda one, others: any(one[2] == other[2] and one[0] < other[1] and other[0] < one[1] for other in others)
+        for fact in wanted:
+            for field in (fact[2].split(":")[0], "all"):
+                counts[field].update({"facts": 1, "found": fact in got, "found roughly": touches(fact, got)})
+        for fact in got:
+            for field in (fact[2].split(":")[0], "all"):
+                counts[field].update({"answers": 1, "correct": fact in wanted, "correct roughly": touches(fact, wanted)})
+    share = lambda part, of: round(100 * part / of, 1) if of else None
+    table = {field: {"found": share(c["found"], c["facts"]), "correct": share(c["correct"], c["answers"]), "found roughly": share(c["found roughly"], c["facts"]), "correct roughly": share(c["correct roughly"], c["answers"]), "facts": c["facts"]} for field, c in sorted(counts.items())}
+    return {"facts": table, "papers with no mistake": share(whole, len(papers)), "right kind of paper": share(sum(a["kind"] == p["kind"] for a, p in zip(answers, papers)), len(papers))}
+
+
+def best_floor(papers, answers):
+    """How sure the model has to be before a fact counts, chosen on the check pile and never on the test."""
+    def balance(floor):
+        row = score_papers(papers, answers, floor)["facts"]["all"]
+        found, correct = row["found"] or 0, row["correct"] or 0
+        return 2 * found * correct / max(1, found + correct)
+    return max(FLOORS, key=balance)
 
 
 def score_real(texts, answers):
@@ -178,13 +235,13 @@ def digits(words):
     return int(re.sub(r"\D", "", words.split(".")[0]) or 0)
 
 
-def score_samples(cars, reader):
+def score_samples(cars, reader, floor):
     """The site's own sample cars, with every page read as the site reads it. Scans and photos hold no text, so they're left out."""
     results = {}
     for name, car in cars.items():
         facts = []
         for text, answer in zip(car["pages"], reader(car["pages"])):
-            facts += [(kind, text[start:end]) for start, end, kind in answer["facts"]]
+            facts += [(kind, text[start:end]) for start, end, kind, sure in answer["facts"] if sure >= floor]
         got = {
             "vins": {words.upper().replace(" ", "") for kind, words in facts if kind == "vins"},
             "mileage": {digits(words) for kind, words in facts if kind == "mileage"},
@@ -202,11 +259,21 @@ def score_samples(cars, reader):
     return results
 
 
-def small_copy(model, tokenizer, folder, papers):
-    """Saves the model as a browser can run it, and checks that the smaller numbers didn't make it worse."""
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "onnx", "onnxruntime"], check=True)
+def small_copy(model, tokenizer, folder, papers, floor):
+    """Saves the model as a browser can run it, and checks that storing it in less space didn't make it worse.
+
+    The usual way of shrinking (quantize_dynamic on everything) halved the number of papers read without a mistake.
+    Storing the numbers in blocks of 32, each with its own scale, lost nothing.
+    """
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "onnx", "onnxruntime", "onnx-ir"], check=True)
+    import logging
+
+    import onnx
     import onnxruntime
     from onnxruntime.quantization import quantize_dynamic
+    from onnxruntime.quantization.matmul_nbits_quantizer import MatMulNBitsQuantizer
+
+    logging.disable(logging.INFO)
 
     class Scores(torch.nn.Module):
         def __init__(self):
@@ -218,22 +285,26 @@ def small_copy(model, tokenizer, folder, papers):
 
     model.to("cpu").float()
     (folder / "onnx").mkdir(exist_ok=True)
-    full, less = folder / "onnx/model.onnx", folder / "onnx/model_quantized.onnx"
-    example = torch.tensor([pieces(tokenizer, paper["text"])[0][:64] for paper in papers[:2] if len(pieces(tokenizer, paper["text"])[0]) >= 64][:1])
+    full, table, less = (folder / f"onnx/{name}.onnx" for name in ("model", "table", "model_quantized"))
+    example = torch.tensor([next(ids[:64] for ids in (pieces(tokenizer, paper["text"])[0] for paper in papers) if len(ids) >= 64)])
     changes = {0: "batch", 1: "length"}
     torch.onnx.export(Scores().eval(), (example, torch.ones_like(example)), str(full), input_names=["input_ids", "attention_mask"], output_names=["logits"],
                       dynamic_axes={"input_ids": changes, "attention_mask": changes, "logits": changes}, opset_version=17, dynamo=False)
-    quantize_dynamic(str(full), str(less))
+    quantize_dynamic(str(full), str(table), op_types_to_quantize=["Gather"], per_channel=True)
+    shrink = MatMulNBitsQuantizer(onnx.load(str(table)), bits=8, block_size=32, is_symmetric=True, accuracy_level=4)
+    shrink.process()
+    shrink.model.save_model_to_file(str(less))
+    table.unlink()
     results = {}
     for name, path in (("full", full), ("less", less)):
         session = onnxruntime.InferenceSession(str(path), providers=["CPUExecutionProvider"])
         answers, started = [], time.time()
         for paper in papers:
             ids, places = pieces(tokenizer, paper["text"])
-            scores = session.run(None, {"input_ids": [ids], "attention_mask": [[1] * len(ids)]})[0][0]
+            scores = torch.tensor(session.run(None, {"input_ids": [ids], "attention_mask": [[1] * len(ids)]})[0][0])
             kind = KINDS[int(scores[0, [NUMBER[f"kind:{kind}"] for kind in KINDS]].argmax())]
-            answers.append({"kind": kind, "facts": spans(paper["text"], places, [LABELS[at] for at in scores.argmax(-1)])})
-        results[name] = {"megabytes": round(path.stat().st_size / 1e6), "seconds a paper": round((time.time() - started) / len(papers), 3), **score_papers(papers, answers)}
+            answers.append({"kind": kind, "facts": spans(paper["text"], places, scores.softmax(-1))})
+        results[name] = {"megabytes": round(path.stat().st_size / 1e6), "seconds a paper": round((time.time() - started) / len(papers), 3), **score_papers(papers, answers, floor)}
         results[name]["facts"] = results[name]["facts"]["all"]
     return results
 
@@ -245,11 +316,13 @@ def main(size, quick):
     rng = random.Random(1)
     out = pathlib.Path("/kaggle/working")
     real_file = next(pathlib.Path("/kaggle/input").rglob("real.jsonl"))
-    subprocess.run([sys.executable, "simulate.py", "3000" if quick else "72000", "/tmp/made.jsonl", "--real", str(real_file)], check=True)
+    subprocess.run([sys.executable, "simulate.py", "3000" if quick else "120000", "/tmp/made.jsonl", "--real", str(real_file)], check=True)
     papers = collections.defaultdict(list)
     for line in open("/tmp/made.jsonl", encoding="utf-8"):
         paper = json.loads(line)
         papers[paper["pile"]].append(paper)
+    # The test papers come from the first version of simulate.py, whose layouts and wordings the new one never uses.
+    papers["test"] = [json.loads(line) for line in open(next(pathlib.Path("/kaggle/input").rglob("test.jsonl")), encoding="utf-8")][: 300 if quick else None]
     # As much real text about each part as there is, up to a limit, so that no part crowds out the rest.
     real = {pile: collections.defaultdict(list) for pile in ("train", "check", "test")}
     for line in open(real_file, encoding="utf-8"):
@@ -261,12 +334,12 @@ def main(size, quick):
         print(pile, len(papers[pile]), "papers,", len(real[pile]), "real texts", flush=True)
 
     tokenizer = AutoTokenizer.from_pretrained(base, revision=revision)
-    config = AutoConfig.from_pretrained(base, revision=revision, num_labels=len(LABELS), id2label=dict(enumerate(LABELS)), label2id=NUMBER)
+    config = AutoConfig.from_pretrained(base, revision=revision, classifier_dropout=0.1, num_labels=len(LABELS), id2label=dict(enumerate(LABELS)), label2id=NUMBER)
     config.reference_compile = False
     model = AutoModelForTokenClassification.from_pretrained(base, revision=revision, config=config, attn_implementation="sdpa").to("cuda")
     print(f"{sum(p.numel() for p in model.parameters()):,} numbers to learn, {len(LABELS)} labels", flush=True)
 
-    lessons = [lesson(tokenizer, entry) for entry in [*papers["train"], *real["train"]]]
+    lessons = [lesson(tokenizer, entry) for entry in [*(part for paper in papers["train"] for part in in_parts(tokenizer, paper)), *real["train"]]]
     rounds = 1 if quick else 3
     groups = [group for _ in range(rounds) for group in batches(lessons, 12_000, rng)]
     plain = [p for name, p in model.named_parameters() if p.ndim < 2]
@@ -276,18 +349,23 @@ def main(size, quick):
     miss = torch.nn.CrossEntropyLoss()
     results = {"base": base, "revision": revision, "papers": {k: len(v) for k, v in papers.items()}, "real texts": {k: len(v) for k, v in real.items()}, "rounds": rounds}
 
-    def look(pile, count=None):
-        chosen = papers[pile][:count]
-        texts = real[pile]
-        return {"papers": score_papers(chosen, read(model, tokenizer, [p["text"] for p in chosen])), "real text": score_real(texts, read(model, tokenizer, [t["text"] for t in texts]))}
+    def look(pile, count=None, floor=0.0):
+        chosen, texts = papers[pile][:count], real[pile]
+        answers = read(model, tokenizer, [p["text"] for p in chosen])
+        return {"papers": score_papers(chosen, answers, floor), "real text": score_real(texts, read(model, tokenizer, [t["text"] for t in texts]))}, chosen, answers
 
     started, total = time.time(), 0.0
     for step, group in enumerate(groups, 1):
         model.train()
         ids = stack([lessons[at]["ids"] for at in group], tokenizer.pad_token_id).cuda()
         labels = stack([lessons[at]["labels"] for at in group], -100).cuda()
+        mask = ids != tokenizer.pad_token_id
+        # Hides some of the words, so that it learns to use the rest of the page too and not just phrases it knows.
+        hidden = (torch.rand(ids.shape, device="cuda") < rng.choice([0, 0.05, 0.15])) & mask
+        hidden[:, 0] = False
+        ids = ids.masked_fill(hidden, tokenizer.mask_token_id)
         with torch.autocast("cuda", torch.float16):
-            scores = model(input_ids=ids, attention_mask=(ids != tokenizer.pad_token_id).long()).logits.float()
+            scores = model(input_ids=ids, attention_mask=mask.long()).logits.float()
             # The label for the whole text counts as much as all of the words together.
             loss = miss(scores[:, 0], labels[:, 0])
             if (labels[:, 1:] != -100).any():
@@ -305,7 +383,7 @@ def main(size, quick):
             total = 0.0
         if step % (len(groups) // rounds) == 0 and step < len(groups):
             model.eval()
-            seen = look("check", 1500)
+            seen = look("check", 1500)[0]
             print("check:", seen["papers"]["facts"]["all"], seen["papers"]["papers with no mistake"], seen["real text"], flush=True)
     model.eval()
     results["minutes"] = round((time.time() - started) / 60, 1)
@@ -313,15 +391,17 @@ def main(size, quick):
     model.save_pretrained(folder)
     tokenizer.save_pretrained(folder)
 
-    results["check"], results["test"] = look("check"), look("test")
+    _, chosen, answers = look("check")
+    floor = results["floor"] = best_floor(chosen, answers)
+    results["check"], results["test"] = look("check", floor=floor)[0], look("test", floor=floor)[0]
     for photo in (True, False):
         chosen = [p for p in papers["test"] if p["photo"] == photo]
-        results["test"]["photos" if photo else "clean pages"] = score_papers(chosen, read(model, tokenizer, [p["text"] for p in chosen]))["facts"]["all"]
+        results["test"]["photos" if photo else "clean pages"] = score_papers(chosen, read(model, tokenizer, [p["text"] for p in chosen]), floor)["facts"]["all"]
     cars = json.loads(pathlib.Path("samples.json").read_text(encoding="utf-8"))
-    results["samples"] = score_samples(cars, lambda pages: read(model, tokenizer, pages))
+    results["samples"] = score_samples(cars, lambda pages: read(model, tokenizer, pages), floor)
     save = lambda: (out / f"results-{size}.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
     save()
-    results["in a browser"] = small_copy(model, tokenizer, folder, papers["test"][:300])
+    results["in a browser"] = small_copy(model, tokenizer, folder, [p for p in papers["test"][:320] if len(split(tokenizer, p["text"])) == 1], floor)
     save()
     print(json.dumps({key: value for key, value in results.items() if key != "samples"}, indent=1))
 
