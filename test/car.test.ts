@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { firstSteps, headline, sellerQuestions, troubleTiming, yearComparison } from "../src/car/advice.ts";
-import { type ComplaintData, complaintsFor, PART_NAMES } from "../src/car/complaints.ts";
+import { type ComplaintData, type RecallNames, complaintsFor, PART_NAMES } from "../src/car/complaints.ts";
 import { MAKES, modelChoices, pickedModel } from "../src/car/makes.ts";
 import { matchingNames, titleCase } from "../src/car/match.ts";
 import { plainBody, plainDrive, plainPart } from "../src/car/parts.ts";
+import { findRecalls } from "../src/car/nhtsa.ts";
 import { type CarReport, lookUpCar, lookUpModel } from "../src/car/report.ts";
 import { checkVin } from "../src/car/vin.ts";
 
@@ -176,6 +177,36 @@ describe("looking up a car", () => {
   test("finds recalls under a name NHTSA's own list leaves out", async () => {
     const { recalls } = await report({ "products/vehicle/models": { results: [{ model: "CIVIC" }] } });
     expect(recalls).toHaveLength(4);
+  });
+
+  test("asks under every spelling in NHTSA's recall file", async () => {
+    const filed = JSON.parse(readFileSync(new URL("../data/recall_names.json", import.meta.url), "utf8")) as RecallNames;
+    nhtsa({ "make=MERCEDES-BENZ&model=C300": { results: [recall("22V189000")] }, "make=MERCEDES-BENZ&model=C%20300": { results: [recall("23V445000")] }, recallsByVehicle: { results: [] } });
+    const result = await lookUpModel("Mercedes-Benz", "C300", 2022, null, { ...data, recallNames: filed });
+    const found = result.ok && Array.isArray(result.report.recalls) ? result.report.recalls.map(({ campaign }) => campaign) : [];
+    expect(found.sort()).toEqual(["22V189000", "23V445000"]);
+  });
+
+  test("asks under spellings only NHTSA's lookup uses, and for trucks sold as both Dodge and Ram", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => (asked.push(decodeURIComponent(url)), new Response(JSON.stringify({ results: [], Results: [] }))));
+    const car = { vin: "", body: "", doors: "", drive: "", engine: "", fuel: "", builtIn: "", series: "", trim: "" };
+    await findRecalls({ ...car, year: 2021, make: "MERCEDES-BENZ", model: "S-Class", trim: "S 580" }, ["S 580"], []);
+    await findRecalls({ ...car, year: 2010, make: "DODGE", model: "RAM 3500" }, ["RAM 3500"], []);
+    const has = (make: string, model: string) => asked.some((url) => url.endsWith(`&make=${make}&model=${model}`));
+    expect([has("MERCEDES-BENZ", "S580"), has("MERCEDES-BENZ", "S 580"), has("DODGE", "RAM 3500"), has("RAM", "3500")]).toEqual([true, true, true, true]);
+  });
+
+  test("says there are none when NHTSA lists the model, but its recall file has nothing for it", async () => {
+    const empty = { recallsByVehicle: { results: [] } };
+    expect((await report(empty, { ...data, recallNames: { HONDA: { 2003: ["CIVIC"] } } })).recalls).toEqual([]);
+    expect((await report(empty)).recalls).toBe("unmatched");
+  });
+
+  test("won't say 'no recalls' when only the recall file has a similar name", async () => {
+    const empty = { "products/vehicle/models": { results: [{ model: "CIVIC" }] }, recallsByVehicle: { results: [] } };
+    expect((await report(empty)).recalls).toEqual([]);
+    expect((await report(empty, { ...data, recallNames: { HONDA: { 2003: ["ACCORD HYBRID"] } } })).recalls).toBe("unmatched");
   });
 
   test("looks under both of NHTSA's spellings of Mercedes, and treats Scion as a make", async () => {
