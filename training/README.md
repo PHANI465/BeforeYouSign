@@ -11,6 +11,7 @@ The model will mark words in a document, such as "this is a mileage reading" or 
 | Real recalls, mechanic bulletins and owner complaints from NHTSA, the US road safety agency. Free for anyone to use. | How people and mechanics write about car problems, and which part they mean | `collect.py` |
 | Made-up history reports, repair bills, inspections, titles, ads and sale papers. | Where each fact sits in a document, and what isn't a fact | `simulate.py` |
 | Ordinary sentences from US federal rules about used cars, odometers, parks, flying and food. Free for anyone to use. | What isn't a fact about the car, even when it says "salvage" or "warranty" | `ordinary.txt` |
+| Names of car parts, what goes wrong with them and work done on them, written for this project | Which system a part belongs to | `parts.txt` |
 | The site's own sample cars in `samples/`. `samples.json` holds their words, as the site reads them. | Nothing. They're only for testing. | `samples.mts` |
 
 `sample.jsonl` has 40 made-up documents to look at. The full files are too big to keep here.
