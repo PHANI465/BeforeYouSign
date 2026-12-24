@@ -14,6 +14,12 @@ export function readNumber(text: string): number | null {
   return /^(\d+|\d{1,3}(,\d{3})+)?(\.\d*)?$/.test(cleaned) && /\d/.test(cleaned) ? Number(cleaned.replaceAll(",", "")) : Number.NaN;
 }
 
+/** Reads the price another page passed along in the address, like "#price=9800". */
+export function priceFrom(hash: string): string | null {
+  const price = Number(/^#price=(\d{1,8}(?:\.\d{1,2})?)$/.exec(hash)?.[1] ?? 0);
+  return price >= 1 && price <= 1e7 ? price.toLocaleString("en-US") : null;
+}
+
 export function toOffer(draft: Draft, position: number): Offer {
   const values = Object.fromEntries(KINDS[draft.kind].fields.map((field) => [field.key, readNumber(draft.values[field.key] ?? "")]));
   return { name: draft.name.trim() || `Offer ${position + 1}`, kind: draft.kind, every: draft.every, keep: draft.keep, values };

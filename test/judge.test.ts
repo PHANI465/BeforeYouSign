@@ -1,10 +1,12 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
+import { mechanicChecks, sellerQuestions } from "../src/car/advice.ts";
 import { isBefore, shortDate, yearsBetween } from "../src/files/dates.ts";
 import { checkFacts } from "../src/files/check.ts";
 import type { CheckedFacts, Facts, Proof } from "../src/files/facts.ts";
 import { claimedMiles, claimedOwners, claimsCleanTitle, deniesAccidents, judge, POINTS } from "../src/files/judge.ts";
 import { openFiles } from "../src/files/open.ts";
+import { askingPrice } from "../src/files/suggest.ts";
 
 const TODAY = "2026-12-24";
 const VIN = "1HGCR2F84DA000001";
@@ -175,7 +177,7 @@ describe("condition, upkeep and warranty", () => {
     expect(score({ problems: [{ part: "engine", what: "Knocking", urgent: true }] })).toMatchObject({ label: "Serious problems found", score: 85 });
     const brakes = score({ problems: [{ part: "brakes", what: "Worn pads", urgent: true }] });
     expect(brakes).toMatchObject({ label: "Ask about these first", score: 92 });
-    expect(brakes.findings[0]!.why).toBe("Worn pads (fix now).");
+    expect(brakes.findings[0]).toMatchObject({ why: "Worn pads (fix now).", ask: "Will you fix the brakes first, or take the cost off the price?" });
     expect(score({ problems: Array(20).fill({ part: "tires", what: "Worn", urgent: true }) }).score).toBe(70);
   });
   test("asks about years without service, up to today", () => {
@@ -250,6 +252,34 @@ test("the order of the facts never changes the answer, and the score stays betwe
     const again = judge(mixed, null, TODAY);
     expect({ label: again.label, score: again.score, titles: titlesOf(again).sort() }).toEqual({ label: verdict.label, score: verdict.score, titles: titlesOf(verdict).sort() });
   }
+});
+
+describe("what to ask", () => {
+  const ask = (parts: Parts) => {
+    const facts = car(parts);
+    const verdict = judge(facts, null, TODAY);
+    return { seller: sellerQuestions(null, verdict, facts), mechanic: mechanicChecks(null, verdict) };
+  };
+  test("a car with nothing wrong still gets the questions every car should", () => {
+    expect(ask({})).toEqual({
+      seller: ["Do you have the title, in your name, with no loan on it?", "Can my own mechanic inspect it before I pay?"],
+      mechanic: ["Is anything leaking, badly worn or rusted?", "What would you fix in the next year, and what would it cost?"],
+    });
+  });
+  test("the worst problem comes first, and nothing is asked twice", () => {
+    const { seller, mechanic } = ask({ repairs: [], titles: [{ kind: "lien", date: "", state: "" }, { kind: "salvage", date: "", state: "" }], accidents: [{ date: "", severity: "severe", what: "hit" }] });
+    expect(seller[0]).toMatch(/What happened to the car/);
+    expect(seller.filter((question) => /repaired it/.test(question))).toHaveLength(1);
+    expect(seller.filter((question) => /service records/.test(question))).toHaveLength(1);
+    expect(seller.filter((question) => /loan/.test(question))).toHaveLength(1);
+    expect(new Set(mechanic).size).toBe(mechanic.length);
+    expect(mechanic.filter((question) => /airbags/.test(question))).toHaveLength(1);
+  });
+  test("only a price that is really in the files is carried on", () => {
+    expect(askingPrice(car({ price: [{ dollars: 9_800 }] }))).toBe(9_800);
+    expect(askingPrice(car({ price: [{ dollars: 9_800, proof: "missing" }] }))).toBeNull();
+    expect(askingPrice(car())).toBeNull();
+  });
 });
 
 describe("dates", () => {

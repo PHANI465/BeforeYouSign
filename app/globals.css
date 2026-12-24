@@ -635,6 +635,16 @@ nav a[aria-current] {
   font-weight: 700;
 }
 
+a.secondary {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.report-actions {
+  margin-top: 0.75rem;
+}
+
 .key-boxes {
   margin-top: 1rem;
 }
@@ -761,5 +771,68 @@ strong.doubt {
   }
   .recalls details p {
     margin-left: 0;
+  }
+}
+
+.print-only {
+  display: none;
+}
+
+/* On paper: the answers without the forms, in ink that doesn't need a green background. */
+@media print {
+  .print-only {
+    display: block;
+    margin-top: 0.5rem;
+  }
+  nav,
+  .car-sheets,
+  .examples,
+  .add-sheet,
+  .privacy,
+  .report-actions {
+    display: none;
+  }
+  .site-header,
+  .desk,
+  .details,
+  .site-footer {
+    padding-right: 0;
+    padding-left: 0;
+    background: none;
+    color: var(--ink);
+  }
+  .site-header {
+    padding-top: 0;
+  }
+  .desk {
+    padding-bottom: 0;
+  }
+  .answer {
+    min-height: 0;
+  }
+  .answer-main {
+    color: var(--ink);
+    font-size: 2rem;
+  }
+  .details {
+    display: block;
+    padding-top: 1.5rem;
+  }
+  .details section + section {
+    margin-top: 1.75rem;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  .bill li,
+  .fact-list li,
+  .plain-list li,
+  .sheet,
+  tr {
+    break-inside: avoid;
+  }
+  .flag {
+    print-color-adjust: exact;
   }
 }

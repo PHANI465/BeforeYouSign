@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useRef, useState } from "react";
-import { carRecalls, headline, questions, yearComparison } from "../../src/car/advice.ts";
+import { carRecalls, headline, yearComparison } from "../../src/car/advice.ts";
 import { PART_NAMES, type PartReport } from "../../src/car/complaints.ts";
 import type { Rating, Recall } from "../../src/car/nhtsa.ts";
 import { titleCase } from "../../src/car/match.ts";
@@ -13,6 +13,7 @@ import { suggestLookup } from "../../src/files/suggest.ts";
 import { readNumber } from "../../src/offers/form.ts";
 import { countFacts, FileFacts } from "./FileFacts.tsx";
 import { FilesSheet } from "./FilesSheet.tsx";
+import { Questions } from "./Questions.tsx";
 import { Score, scoreLine } from "./Score.tsx";
 
 const EXAMPLES = [
@@ -91,6 +92,13 @@ export function CarCheck() {
           )}
         </div>
 
+        {report && (
+          <p className="print-only">
+            VIN {report.car.vin}
+            {report.miles !== null && `, ${report.miles.toLocaleString("en-US")} miles`}. Checked on {new Date().toLocaleDateString("en-US", { dateStyle: "long" })}.
+          </p>
+        )}
+
         <div className="car-sheets">
           <form className="sheet copy-1 vin-sheet" onSubmit={submit} noValidate>
             <div className="boxes">
@@ -153,6 +161,7 @@ export function CarCheck() {
       {(report || facts) && (
         <div className="details">
           {verdict && facts && <Score verdict={verdict} files={facts.files} />}
+          {!loading && <Questions report={report} verdict={verdict} facts={facts} />}
           {facts && <FileFacts facts={facts} />}
           {report && <Report report={report} />}
         </div>
@@ -173,15 +182,6 @@ function Report({ report }: { report: CarReport }) {
   const comparison = yearComparison(report);
   return (
     <>
-      <section>
-        <h2>Ask the seller</h2>
-        <ul className="plain-list">
-          {questions(report).map((question) => (
-            <li key={question}>{question}</li>
-          ))}
-        </ul>
-      </section>
-
       <section>
         <h2>What owners complained about</h2>
         {complaints ? (

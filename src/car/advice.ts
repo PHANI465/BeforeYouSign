@@ -1,5 +1,7 @@
 import type { PartReport } from "./complaints.ts";
 import type { Recall } from "./nhtsa.ts";
+import type { CheckedFacts } from "../files/facts.ts";
+import type { Verdict } from "../files/judge.ts";
 import type { CarReport } from "./report.ts";
 
 /** A part stands out when it draws a lot of complaints and a large share of them. */
@@ -38,7 +40,8 @@ export function headline(report: CarReport): string {
   return report.complaints ? "No recalls or standout complaints." : "No recalls listed for this model.";
 }
 
-export function questions(report: CarReport): string[] {
+/** Questions the government data raises about this model. */
+function modelQuestions(report: CarReport): string[] {
   const { miles } = report;
   const recalls = typeof report.recalls === "string" ? report.recalls : carRecalls(report.recalls);
   const part = standoutPart(report);
@@ -53,8 +56,34 @@ export function questions(report: CarReport): string[] {
         : `${hasOrHave(part.part)} the ${partName(part.part)} ever been repaired or replaced, and is there a receipt?`,
     );
   }
-  list.push("Do you have the title, in your name, with no loan on it?", "Can I see the service records?", "Can my own mechanic inspect it before I pay?");
   return list;
+}
+
+/** What to ask the seller: first what the files raise, then what the model's record raises, then what to ask about any car. */
+export function sellerQuestions(report: CarReport | null, verdict: Verdict | null, facts: CheckedFacts | null): string[] {
+  const loanAsked = verdict !== null && facts!.titles.some(({ kind, proof }) => kind === "lien" && proof !== "missing");
+  return [
+    ...new Set([
+      ...(verdict?.findings.map(({ ask }) => ask) ?? []),
+      ...(report ? modelQuestions(report) : []),
+      loanAsked ? "Do you have the title, in your name?" : "Do you have the title, in your name, with no loan on it?",
+      ...(facts?.repairs.some(({ proof }) => proof !== "missing") ? [] : ["Can I see the service records?"]),
+      "Can my own mechanic inspect it before I pay?",
+    ]),
+  ];
+}
+
+/** What to have a mechanic look at. */
+export function mechanicChecks(report: CarReport | null, verdict: Verdict | null): string[] {
+  const part = report && standoutPart(report);
+  return [
+    ...new Set([
+      ...(verdict?.findings.flatMap(({ mechanic }) => mechanic ?? []) ?? []),
+      ...(part ? [`How ${partName(part.part).endsWith("s") ? "are" : "is"} the ${partName(part.part)}? It drew more complaints than any other part of this model.`] : []),
+      "Is anything leaking, badly worn or rusted?",
+      "What would you fix in the next year, and what would it cost?",
+    ]),
+  ];
 }
 
 /** Whether this model year drew clearly more or fewer complaints than the years around it. */
