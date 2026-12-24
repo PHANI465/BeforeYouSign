@@ -157,6 +157,19 @@ describe("damage and the seller's story", () => {
     expect(score({ accidents: [crash("severe")], kinds: ["history report", "inspection"] })).toMatchObject({ label: "Serious problems found", score: 75 });
     expect(score({ accidents: Array(5).fill(crash("severe")), kinds: ["history report", "inspection"] }).score).toBe(60);
   });
+  test.each([
+    ["Moderate to severe front damage. Airbags deployed. Car towed. Declared a total loss by the insurer.", 75],
+    ["Side airbag deployment reported", 75],
+    ["Vehicle totaled", 75],
+    ["Airbags deployed, car not drivable", 75],
+    ["Airbags did not deploy. Not declared a total loss.", 94],
+    ["No airbags deployed", 94],
+    ["Total loss: No", 94],
+    ["The airbags weren't deployed", 94],
+    ["Front damage, repair total $900", 94],
+  ])("goes by the record's own words when the AI doesn't say how bad it was: %s", (quote, points) => {
+    expect(score({ accidents: [{ ...crash("not said"), quote }], kinds: ["history report", "inspection"] }).score).toBe(points);
+  });
   test("a seller who denies it is worse than one who leaves it out, and one who says so loses nothing", () => {
     const after = (claims: Parts["claims"]) => score({ accidents: [crash("minor")], claims }).score;
     expect(after([{ about: "accidents", says: "", quote: "never been in an accident" }])).toBe(96 - POINTS.sellerDenies);

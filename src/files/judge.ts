@@ -93,6 +93,10 @@ export const deniesAccidents = (text: string) =>
   new RegExp(`\\b(?:no|never|zero|0|without|not)\\b[^.!?,;]{0,30}\\b${HARM}\\b|\\b(?:accident|damage|wreck|crash)[\\s-]*free\\b`, "i").test(text) && !/\b(?:except|apart from|other than|besides|only|minor|small|major|serious)\b/i.test(text);
 export const claimsCleanTitle = (text: string) => /\bclean\b/i.test(text) && !/\b(?:not|isn't|no|without)\b[^.!?]*\bclean\b|\b(?:salvage|rebuilt|branded|flood|lemon|junk)\b/i.test(text);
 
+/** Whether a record's own words describe a severe crash. The AI doesn't always say so, even when the airbags went off. */
+export const soundsSevere = (quote: string) =>
+  quote.split(/[.,;\n]/).some((part) => /\bair\s?bags?\b.*\bdeploy|\bdeploy.*\bair\s?bags?\b|\btotal(?:ed)? loss\b|\btotall?ed\b/i.test(part) && !/\b(?:no|not|none|never|without)\b|n['’]t\b/i.test(part));
+
 /** Works out which VIN the files are about, and leaves out facts that belong to another car. */
 function sortOutVins(facts: CheckedFacts, enteredVin: string | null) {
   const vins = facts.vins.filter(({ proof }) => proof !== "missing").map((fact) => ({ ...fact, vin: cleanVin(fact.vin) }));
@@ -291,7 +295,7 @@ export function judge(facts: CheckedFacts, report: Pick<CarReport, "car" | "mile
   }
 
   // Accidents, and what the seller says about them and the title
-  const accidents = usable(facts.accidents);
+  const accidents = usable(facts.accidents).map((accident) => (soundsSevere(accident.quote) ? { ...accident, severity: "severe" as const } : accident));
   if (accidents.length > 0) {
     add({
       level: accidents.some(({ severity }) => severity === "severe") ? "serious" : "ask",

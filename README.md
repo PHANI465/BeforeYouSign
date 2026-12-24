@@ -54,11 +54,11 @@ The AI only copies out facts. Fixed rules in `src/files/judge.ts` decide what th
 | A possible loan, or a repair bill for another car | 10 |
 | Smaller things, such as three years without service or a sale "as is" | 5 or 8 |
 
-The points are this site's own judgment, not an industry standard. A car only gets a score when the files include a history report and mileage on two dates. Facts whose words aren't in the file never count.
+A crash counts as severe when its record says the airbags went off or the car was a total loss, even if the AI didn't call it severe. The points are this site's own judgment, not an industry standard. A car only gets a score when the files include a history report and mileage on two dates. Facts whose words aren't in the file never count.
 
 ## What isn't known yet
 
-How often either AI reads these files correctly hasn't been measured yet. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
+How often either AI reads these files correctly hasn't been measured yet. The only check so far is one made-up car, `samples/troubled`, read once by GPT-5.2 on December 24, 2026. It found everything on that car's answer list, but one car doesn't show how often it's right. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
 
 ## Run it
 
