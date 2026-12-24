@@ -1,0 +1,72 @@
+{
+  "files": [
+    {"file": 1, "name": "listing.txt", "kind": "listing", "problem": ""},
+    {"file": 2, "name": "history-report.pdf", "kind": "history report", "problem": ""},
+    {"file": 3, "name": "inspection.pdf", "kind": "inspection", "problem": ""},
+    {"file": 4, "name": "repair-bills.pdf", "kind": "repair record", "problem": ""},
+    {"file": 5, "name": "sale-terms.pdf", "kind": "sale terms", "problem": ""},
+    {"file": 6, "name": "title-photo.jpg", "kind": "title", "problem": ""}
+  ],
+  "vins": [
+    {"vin": "1HGCR2F84DA000001", "file": 1, "page": 1, "quote": "VIN 1HGCR2F84DA000001", "proof": "found"},
+    {"vin": "1HGCR2F84DA000001", "file": 2, "page": 1, "quote": "VIN: 1HGCR2F84DA000001", "proof": "found"},
+    {"vin": "1HGCR2F84DA000001", "file": 3, "page": 1, "quote": "VIN checked on dashboard: 1HGCR2F84DA000001", "proof": "found"},
+    {"vin": "1HGCR2F84DA000001", "file": 4, "page": 1, "quote": "VIN 1HGCR2F84DA000001, 14,210 miles", "proof": "found"},
+    {"vin": "1HGCR2F85DA000184", "file": 4, "page": 2, "quote": "VIN  1HGCR2F85DA000184,  118,700 miles", "proof": "found"},
+    {"vin": "1HGCR2F84DA000001", "file": 5, "page": 1, "quote": "2013 Honda Accord, VIN 1HGCR2F84DA000001", "proof": "found"},
+    {"vin": "1HGCR2F84DA000001", "file": 6, "page": 1, "quote": "VIN  1HGCR2F84DA000001", "proof": "picture"}
+  ],
+  "mileage": [
+    {"date": "2013-03-18", "reading": 12, "unit": "miles", "file": 2, "page": 1, "quote": "03/18/2013               12 mi                          New car dealer", "proof": "found"},
+    {"date": "2014-05-02", "reading": 14210, "unit": "miles", "file": 2, "page": 1, "quote": "05/02/2014               14,210 mi                      Service shop", "proof": "found"},
+    {"date": "2016-06-11", "reading": 41880, "unit": "miles", "file": 2, "page": 1, "quote": "06/11/2016               41,880 mi                      State inspection", "proof": "found"},
+    {"date": "2018-08-24", "reading": 78455, "unit": "miles", "file": 2, "page": 1, "quote": "08/24/2018               78,455 mi                      Service shop", "proof": "found"},
+    {"date": "2020-09-15", "reading": 112930, "unit": "miles", "file": 2, "page": 1, "quote": "09/15/2020               112,930 mi                     State inspection", "proof": "found"},
+    {"date": "2023-02-07", "reading": 96400, "unit": "miles", "file": 2, "page": 1, "quote": "02/07/2023               96,400 mi                      Title transfer", "proof": "found"},
+    {"date": "2026-10-20", "reading": 118700, "unit": "miles", "file": 2, "page": 1, "quote": "10/20/2026               118,700 mi                     Service shop", "proof": "found"},
+    {"date": "2026-12-02", "reading": 118912, "unit": "miles", "file": 3, "page": 1, "quote": "Odometer: 118,912 miles", "proof": "found"},
+    {"date": "2014-05-02", "reading": 14210, "unit": "miles", "file": 4, "page": 1, "quote": "VIN 1HGCR2F84DA000001, 14,210 miles", "proof": "found"},
+    {"date": "2018-08-24", "reading": 78455, "unit": "miles", "file": 4, "page": 1, "quote": "VIN 1HGCR2F84DA000001, 78,455 miles", "proof": "found"},
+    {"date": "2026-10-20", "reading": 118700, "unit": "miles", "file": 4, "page": 2, "quote": "VIN  1HGCR2F85DA000184,  118,700 miles", "proof": "found"},
+    {"date": "2020-06-30", "reading": 112410, "unit": "miles", "file": 6, "page": 1, "quote": "Odometer: 112,410  actual miles", "proof": "picture"}
+  ],
+  "titles": [
+    {"kind": "clean", "date": "2013-04-02", "state": "Texas", "file": 2, "page": 2, "quote": "04/02/2013               Texas                          Title issued, no brands", "proof": "found"},
+    {"kind": "salvage", "date": "2019-12-09", "state": "Texas", "file": 2, "page": 2, "quote": "12/09/2019               Texas                          SALVAGE title issued", "proof": "found"},
+    {"kind": "rebuilt", "date": "2020-06-30", "state": "Oklahoma", "file": 2, "page": 2, "quote": "06/30/2020               Oklahoma                       REBUILT title issued", "proof": "found"},
+    {"kind": "rebuilt", "date": "2020-06-30", "state": "Oklahoma", "file": 6, "page": 1, "quote": "Brand: REBUILT", "proof": "picture"},
+    {"kind": "lien", "date": "2020-07-14", "state": "Oklahoma", "file": 6, "page": 1, "quote": "Lienholder: Prairie Example Credit Union", "proof": "picture"}
+  ],
+  "accidents": [
+    {"date": "2019-11-14", "severity": "not said", "what": "Moderate to severe front damage. Airbags deployed. Car towed. Declared a total loss by the insurer.", "file": 2, "page": 2, "quote": "11/14/2019               Moderate to severe front damage. Airbags deployed. Car towed. Declared a total loss by", "proof": "found"}
+  ],
+  "repairs": [
+    {"date": "2014-05-02", "part": "oil change", "what": "Oil and filter change, tires rotated.", "file": 4, "page": 1, "quote": "Oil and filter change, tires rotated. Total $64.18", "proof": "found"},
+    {"date": "2018-08-24", "part": "oil change", "what": "Oil and filter change, new cabin filter.", "file": 4, "page": 1, "quote": "Oil and filter change, new cabin filter. Total $89.40", "proof": "found"},
+    {"date": "2026-10-20", "part": "transmission", "what": "Transmission fluid exchange and new filter.", "file": 4, "page": 2, "quote": "Transmission fluid exchange and new filter. Total $412.00", "proof": "found"}
+  ],
+  "problems": [
+    {"part": "brakes", "what": "Front brake pads 2 mm left. Replace before regular driving.", "urgent": true, "file": 3, "page": 1, "quote": "Front brake pads                  2 mm left. Replace before regular driving.               Now", "proof": "found"},
+    {"part": "engine", "what": "Valve cover gasket Slow oil leak onto the exhaust side.", "urgent": false, "file": 3, "page": 1, "quote": "Valve cover gasket                Slow oil leak onto the exhaust side.                     Within 3 months", "proof": "found"},
+    {"part": "transmission", "what": "Transmission fluid Dark, smells burnt. No service record.", "urgent": false, "file": 3, "page": 1, "quote": "Transmission fluid                Dark, smells burnt. No service record.                   Within 1 month", "proof": "found"},
+    {"part": "tires", "what": "Rear tires Tread at 3/32 inch.", "urgent": false, "file": 3, "page": 1, "quote": "Rear tires                        Tread at 3/32 inch.                                      Before winter", "proof": "found"},
+    {"part": "body", "what": "Overspray on the left front wheel liner and headlight bracket, which suggests earlier body repair.", "urgent": false, "file": 3, "page": 1, "quote": "Overspray on the left front wheel liner and headlight bracket, which suggests earlier body repair.", "proof": "found"}
+  ],
+  "warranty": [
+    {"kind": "as is", "what": "AS IS. NO DEALER WARRANTY. The dealer will not pay for any repairs after the sale.", "file": 5, "page": 1, "quote": "[X] AS IS. NO DEALER WARRANTY. The dealer will not pay for any repairs after the sale.", "proof": "found"}
+  ],
+  "claims": [
+    {"about": "owners", "says": "Super clean one owner car!", "file": 1, "page": 1, "quote": "Super clean one owner car! Only 88k original miles.", "proof": "found"},
+    {"about": "mileage", "says": "Only 88k original miles.", "file": 1, "page": 1, "quote": "Super clean one owner car! Only 88k original miles.", "proof": "found"},
+    {"about": "title", "says": "Clean title", "file": 1, "page": 1, "quote": "Clean title, never been in an accident.", "proof": "found"},
+    {"about": "accidents", "says": "never been in an accident", "file": 1, "page": 1, "quote": "Clean title, never been in an accident.", "proof": "found"},
+    {"about": "service", "says": "Serviced on schedule its whole life.", "file": 1, "page": 1, "quote": "Serviced on schedule its whole life. Runs and drives like new.", "proof": "found"},
+    {"about": "condition", "says": "Runs and drives like new.", "file": 1, "page": 1, "quote": "Serviced on schedule its whole life. Runs and drives like new.", "proof": "found"}
+  ],
+  "price": [
+    {"dollars": 9800, "file": 1, "page": 1, "quote": "2013 Honda Accord EX-L V6 - $9,800", "proof": "found"}
+  ],
+  "owners": [
+    {"count": 3, "file": 2, "page": 1, "quote": "Owners on record: 3", "proof": "found"}
+  ]
+}

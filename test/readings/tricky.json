@@ -1,0 +1,35 @@
+{
+  "files": [
+    {"file": 1, "name": "listing.txt", "kind": "listing", "problem": ""},
+    {"file": 2, "name": "lunch-menu.pdf", "kind": "not about a car", "problem": ""},
+    {"file": 3, "name": "scanned-bill.pdf", "kind": "repair record", "problem": ""},
+    {"file": 4, "name": "title-sideways.jpg", "kind": "title", "problem": ""}
+  ],
+  "vins": [
+    {"vin": "1FA DP3F29 DL000001", "file": 1, "page": 1, "quote": "VIN 1FA DP3F29 DL000001", "proof": "found"},
+    {"vin": "1FADP3F29DL000001", "file": 3, "page": 1, "quote": "VIN 1FADP3F29DL000001", "proof": "picture"},
+    {"vin": "1FADP3F29DL000001", "file": 4, "page": 1, "quote": "VIN 1FADP3F29DL000001", "proof": "picture"}
+  ],
+  "mileage": [
+    {"date": "2024-05-17", "reading": 135000, "unit": "km", "file": 3, "page": 1, "quote": "17 May 2024\nVIN 1FADP3F29DL000001\nOdometer: 135,000 km", "proof": "picture"},
+    {"date": "2021-04-09", "reading": 61200, "unit": "miles", "file": 4, "page": 1, "quote": "Issued 04/09/2021\nVIN 1FADP3F29DL000001\n2013 FORD FOCUS\nOdometer: 61,200 miles\nBrand: WATER DAMAGE / FLOOD", "proof": "picture"}
+  ],
+  "titles": [
+    {"kind": "flood", "date": "2021-04-09", "state": "Louisiana", "file": 4, "page": 1, "quote": "Louisiana\nIssued 04/09/2021\nVIN 1FADP3F29DL000001\n2013 FORD FOCUS\nOdometer: 61,200 miles\nBrand: WATER DAMAGE / FLOOD", "proof": "picture"}
+  ],
+  "accidents": [],
+  "repairs": [
+    {"date": "2024-05-17", "part": "oil change", "what": "Oil change", "file": 3, "page": 1, "quote": "Oil change, new battery.  $214.00", "proof": "picture"},
+    {"date": "2024-05-17", "part": "electrical", "what": "new battery", "file": 3, "page": 1, "quote": "Oil change, new battery.  $214.00", "proof": "picture"}
+  ],
+  "problems": [],
+  "warranty": [],
+  "claims": [
+    {"about": "condition", "says": "2013 Ford Focus SE", "file": 1, "page": 1, "quote": "2013 Ford Focus SE, $5,200. Clean title in hand.", "proof": "found"},
+    {"about": "title", "says": "Clean title in hand", "file": 1, "page": 1, "quote": "2013 Ford Focus SE, $5,200. Clean title in hand.", "proof": "found"}
+  ],
+  "price": [
+    {"dollars": 5200, "file": 1, "page": 1, "quote": "2013 Ford Focus SE, $5,200. Clean title in hand.", "proof": "found"}
+  ],
+  "owners": []
+}
