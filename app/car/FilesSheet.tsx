@@ -6,7 +6,7 @@ import type { CheckedFacts } from "../../src/files/facts.ts";
 import { MAX_BYTES, MAX_FILES } from "../../src/files/open.ts";
 import type { FilesAnswer } from "../api/files/route.ts";
 
-/** Phone photos are far bigger than Claude needs, and too big to send. */
+/** Phone photos are far bigger than an AI needs to read them, and too big to send. */
 const LONGEST_SIDE = 1568;
 
 async function shrink(file: File): Promise<File> {
@@ -42,7 +42,7 @@ async function readWithOwnKey(files: File[], apiKey: string): Promise<FilesAnswe
     const opened = await openFiles(await Promise.all(files.map(async (file) => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) }))));
     return { ok: true, facts: await readFiles(new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 0 }), opened) };
   } catch (error) {
-    return { ok: false, problem: explain(error, true) };
+    return { ok: false, problem: explain(error) };
   }
 }
 
@@ -123,7 +123,7 @@ export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) =>
           event.target.value = "";
         }}
       />
-      {free === "used up" && <p className="free-note">Today's free reads are used up. They start again at midnight UTC, or you can use your own Claude key now.</p>}
+      {free === "used up" && <p className="free-note">Free reads are used up for now. Try again tomorrow, or use your own Claude key.</p>}
       {files.length > 0 && useOwnKey && (
         <div className="boxes key-boxes">
           <div className="box wide">
@@ -160,7 +160,11 @@ export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) =>
         </p>
       )}
       <p className="hint files-hint" aria-live="polite">
-        {reading ? "This can take a couple of minutes. Keep this page open." : "Files are sent to Claude, an AI made by Anthropic, to be read. This site doesn't save them. Anthropic normally deletes them within 30 days."}
+        {reading
+          ? "This can take a couple of minutes. Keep this page open."
+          : useOwnKey
+            ? "Files are sent to Claude, an AI made by Anthropic, to be read. This site doesn't save them. Anthropic normally deletes them within 30 days."
+            : "Files are sent through Vercel, which runs this site, to GPT-5.2, an AI made by OpenAI, to be read. This site and Vercel don't save them. OpenAI normally deletes them within 30 days."}
       </p>
     </form>
   );

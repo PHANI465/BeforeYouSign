@@ -1,15 +1,10 @@
 /** Everything here is in millionths of a dollar, so the shared counter only ever handles whole numbers. */
-export const DAILY_LIMIT = 1_000_000;
+export const DAILY_LIMIT = 500_000;
 
-/** Dollars per million tokens, which is also millionths of a dollar per token. */
-export const PRICES = {
-  "claude-opus-5-6": { input: 4, output: 20 },
-  "claude-sonnet-5-6": { input: 2, output: 10 },
-  "claude-haiku-5-5": { input: 0.1, output: 0.5 },
-} as const;
-export type Model = keyof typeof PRICES;
+/** GPT-5.2's price in dollars per million tokens, which is also millionths of a dollar per token. */
+const PRICE = { input: 1.75, output: 14 };
 
-export const costOfTokens = (model: Model, input: number, output: number) => Math.ceil(input * PRICES[model].input + output * PRICES[model].output);
+export const costOfTokens = (input: number, output: number) => Math.ceil(input * PRICE.input + output * PRICE.output);
 
 /** A shared counter: adds to the day's total and returns the new total. */
 export interface Counter {
@@ -41,14 +36,14 @@ export async function reserve(counter: Counter, most: number, day = today(), lim
 
 export type FreeReading = "ready" | "used up" | "off";
 
-/** Whether a free read could start now. `least` is what the smallest read has to set aside. A counter that doesn't answer turns free reading off. */
-export async function freeReading(counter: Counter | null, hasKey: boolean, least: number, day = today(), limit = DAILY_LIMIT): Promise<FreeReading> {
+/** Whether a free read could start now. `least` is what the smallest read sets aside. A counter that doesn't answer turns free reading off. */
+export async function freeReading(counter: Counter | null, least: number, day = today(), limit = DAILY_LIMIT): Promise<FreeReading> {
   if (!counter) return "off";
   const spent = await counter.add(day, 0).catch((error: unknown) => {
     console.error(`The spending counter failed: ${error instanceof Error ? error.message : "unknown"}`);
     return null;
   });
-  if (spent === null || !hasKey) return "off";
+  if (spent === null) return "off";
   return spent + least > limit ? "used up" : "ready";
 }
 

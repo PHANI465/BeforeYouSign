@@ -31,7 +31,7 @@ export function checkFacts(facts: Facts, files: OpenedFile[]): CheckedFacts {
   return {
     files: files.map(({ name }, i) => {
       const said = facts.files.find(({ file }) => file === i + 1);
-      return { file: i + 1, name, kind: said?.kind ?? "other", problem: said?.problem ?? "Claude didn't mention this file." };
+      return { file: i + 1, name, kind: said?.kind ?? "other", problem: said?.problem ?? "The AI didn't mention this file." };
     }),
     vins: facts.vins.map(check),
     mileage: facts.mileage.map(check),
