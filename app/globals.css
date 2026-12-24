@@ -1,0 +1,428 @@
+:root {
+  --desk: #17453a;
+  --desk-dark: #0f3229;
+  --ink: #1b2320;
+  --pen: #1f3bb3;
+  --rule: rgb(27 35 32 / 0.45);
+  --stop: #c3202f;
+  --white-copy: #ffffff;
+  --canary-copy: #ffec9c;
+  --pink-copy: #fbd0d8;
+  --gold-copy: #f8c56b;
+  --display: var(--font-besley), "Rockwell", serif;
+  --gutter: clamp(1rem, 4vw, 3.5rem);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 1rem/1.5 var(--font-public-sans), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--pen);
+  outline-offset: 2px;
+}
+
+.site-header,
+.desk {
+  background: var(--desk);
+  color: #fff;
+}
+
+.site-header :focus-visible,
+.examples :focus-visible,
+.add-sheet:focus-visible {
+  outline-color: var(--canary-copy);
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 2rem;
+  padding: 1.25rem var(--gutter);
+}
+
+.wordmark {
+  font: 700 1.25rem/1.2 var(--display);
+  text-decoration: none;
+}
+
+.desk {
+  padding: clamp(0.75rem, 2.5vw, 1.75rem) var(--gutter) 2.5rem;
+}
+
+.desk h1 {
+  font: 500 clamp(1.375rem, 3vw, 2rem) / 1.2 var(--display);
+}
+
+.answer {
+  min-height: 9rem;
+  max-width: 60rem;
+  margin-top: 0.5rem;
+}
+
+.answer-main {
+  color: var(--canary-copy);
+  font: 700 clamp(2rem, 5.2vw, 3.75rem) / 1.08 var(--display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.answer p + p {
+  max-width: 62ch;
+  margin-top: 0.75rem;
+  font-size: 1.0625rem;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 1.75rem;
+}
+
+.examples button {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.5);
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+}
+
+.examples button:hover {
+  background: var(--desk-dark);
+}
+
+.examples button[aria-pressed="true"] {
+  border-color: #fff;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.sheets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: 1.75rem 1.5rem;
+}
+
+.sheet {
+  position: relative;
+  max-width: 34rem;
+  padding: 1.25rem 1.25rem 1.5rem;
+  background: var(--copy);
+  color: var(--ink);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.18), 0 10px 24px rgb(0 0 0 / 0.22);
+}
+
+.copy-1 {
+  --copy: var(--white-copy);
+}
+.copy-2 {
+  --copy: var(--canary-copy);
+}
+.copy-3 {
+  --copy: var(--pink-copy);
+}
+.copy-4 {
+  --copy: var(--gold-copy);
+}
+
+.sheet-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.sheet-name {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: 700 1.375rem/1.3 var(--display);
+}
+
+.sheet-name::placeholder {
+  color: inherit;
+  opacity: 0.6;
+}
+
+.remove {
+  grid-area: 1 / 2;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+
+.boxes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: solid var(--rule);
+  border-width: 1px 0 0 1px;
+}
+
+.box {
+  padding: 0.4rem 0.6rem 0.5rem;
+  border: solid var(--rule);
+  border-width: 0 1px 1px 0;
+}
+
+.box:focus-within {
+  box-shadow: inset 0 0 0 2px var(--pen);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.box label {
+  display: block;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.required {
+  opacity: 0.75;
+}
+
+.entry {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+}
+
+.entry input,
+.box select {
+  width: 100%;
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--pen);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.box select {
+  margin-left: -0.2rem;
+}
+
+.box select option {
+  background: #fff;
+}
+
+.hint {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+}
+
+.check label {
+  font-size: 1rem;
+}
+
+.check input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--pen);
+}
+
+.sign-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+  margin-top: 1.5rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.sign-total {
+  min-height: 2.75rem;
+  font: 700 2rem/1.35 var(--display);
+}
+
+.needs {
+  margin-top: 0.6rem;
+  font-size: 0.9375rem;
+}
+
+/* The sticky "sign here" flags lawyers and dealers put on paperwork. */
+.flag {
+  --notch: 0.7rem;
+  background: var(--stop);
+  color: #fff;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.flag-stop {
+  margin: 0.9rem -2rem 0 0;
+  padding: 0.6rem 0.9rem 0.6rem calc(var(--notch) + 0.9rem);
+  clip-path: polygon(var(--notch) 0, 100% 0, 100% 100%, var(--notch) 100%, 0 50%);
+}
+
+.flag-good {
+  position: absolute;
+  top: 1rem;
+  right: -0.6rem;
+  z-index: 1;
+  padding: 0.35rem 0.8rem 0.35rem calc(var(--notch) + 0.7rem);
+  background: var(--pen);
+  font-weight: 700;
+  clip-path: polygon(var(--notch) 0, 100% 0, 100% 100%, var(--notch) 100%, 0 50%);
+}
+
+.add-sheet {
+  align-self: stretch;
+  min-height: 6rem;
+  max-width: 34rem;
+  border: 2px dashed rgb(255 255 255 / 0.55);
+  background: transparent;
+  color: #fff;
+  font-size: 1.0625rem;
+}
+
+.add-sheet:hover {
+  background: var(--desk-dark);
+}
+
+.privacy {
+  margin-top: 1.5rem;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.75rem;
+  max-width: 78rem;
+  padding: 2.75rem var(--gutter) 1rem;
+}
+
+.details h2 {
+  margin-bottom: 1rem;
+  font: 700 1.625rem/1.2 var(--display);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  min-width: 46rem;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.75rem 1rem 0.75rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  border-bottom: 2px solid var(--ink);
+  font-size: 0.875rem;
+  vertical-align: bottom;
+}
+
+.chip {
+  display: inline-block;
+  width: 0.8rem;
+  height: 1rem;
+  margin-right: 0.55rem;
+  border: 1px solid var(--ink);
+  background: var(--copy);
+  vertical-align: -0.12rem;
+}
+
+.ask-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1.75rem 2.5rem;
+}
+
+.ask-lists h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.0625rem;
+}
+
+.ask-lists ul {
+  padding-left: 1.2rem;
+}
+
+.ask-lists li + li {
+  margin-top: 0.4rem;
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  padding: 2rem var(--gutter);
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 40rem) {
+  .answer {
+    min-height: 11rem;
+  }
+  .flag-stop {
+    margin-right: -1.25rem;
+  }
+  .flag-good {
+    right: 0;
+  }
+}
