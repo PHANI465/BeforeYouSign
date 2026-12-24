@@ -88,6 +88,21 @@ export async function decodeVin(vin: string): Promise<Car> {
   };
 }
 
+/** NHTSA's lookup files "S 580" partly under "S580", and "E350" partly under "E-350". */
+function spellings(name: string): string[] {
+  const upper = name.toUpperCase();
+  const parts = /^([A-Z]{1,3})[ -]?(\d.*)$/.exec(upper);
+  return parts ? [upper, `${parts[1]}${parts[2]}`, `${parts[1]} ${parts[2]}`, `${parts[1]}-${parts[2]}`] : [upper];
+}
+
+/** Ram split from Dodge around 2010, and NHTSA files the trucks of those years under both. */
+function soldAs(car: Car, name: string): [string, string][] {
+  const truck = /^(?:RAM ?)?([1-5]500)\b/.exec(name);
+  if (!truck || car.year < 2009 || car.year > 2013) return [];
+  if (car.make === "DODGE") return [["RAM", truck[1]!]];
+  return car.make === "RAM" ? [["DODGE", `RAM ${truck[1]}`]] : [];
+}
+
 const listedModels = z.object({ results: z.array(z.object({ model: z.string() })) });
 const recallList = z.object({
   results: z.array(
@@ -102,28 +117,25 @@ const recallList = z.object({
 const WHOLE_LIST = "max=1000";
 
 /**
- * Recalls for this model and year. NHTSA's list of models with recalls leaves some names out, so `knownNames` adds the
- * names owners' complaints were filed under. "unmatched" means NHTSA may list the car under a name this site couldn't
- * match, so whether it has recalls isn't known. An empty list is only returned when a name matched, it has no recalls,
- * and no similarly named model has any either.
+ * Recalls for this model and year. NHTSA's list of models with recalls leaves some names out, so `filedNames` adds the
+ * ones in its recall file, and `ownerNames` the ones owners' complaints were filed under. "unmatched" means NHTSA may
+ * list the car under a name this site couldn't match, so whether it has recalls isn't known. An empty list is only
+ * returned when a name matched, it has no recalls, and no similarly named model has any either.
  */
-export async function findRecalls(car: Car, knownNames: string[]): Promise<Recall[] | "unmatched"> {
+export async function findRecalls(car: Car, filedNames: string[], ownerNames: string[]): Promise<Recall[] | "unmatched"> {
   // Mercedes is the one car make NHTSA spells two ways, with different recalls under each.
   const makes = car.make === "MERCEDES-BENZ" ? [car.make, "MERCEDES BENZ"] : [car.make];
-  const queries = makes.map((make) => `modelYear=${car.year}&make=${encodeURIComponent(make)}`);
-  const listed = await Promise.all(queries.map((query) => get(`${NHTSA}/products/vehicle/models?${query}&issueType=r&${WHOLE_LIST}`, listedModels)));
-  const recalled = listed.flatMap((list) => list.results.map(({ model }) => model));
-  const names = [...new Map([...matchingNames(car, recalled), ...matchingNames(car, knownNames)].map((name) => [name.toUpperCase(), name])).values()];
-
-  const lists = await Promise.all(
-    (names.length > 0 ? names.slice(0, 8) : [car.model]).flatMap((name) =>
-      queries.map((query) => get(`${NHTSA}/recalls/recallsByVehicle?${query}&model=${encodeURIComponent(name)}`, recallList)),
-    ),
-  );
+  const query = (make: string) => `modelYear=${car.year}&make=${encodeURIComponent(make)}`;
+  const lookups = await Promise.all(makes.map((make) => get(`${NHTSA}/products/vehicle/models?${query(make)}&issueType=r&${WHOLE_LIST}`, listedModels)));
+  const listed = lookups.flatMap((list) => list.results.map(({ model }) => model));
+  const names = matchingNames(car, [...filedNames, ...listed, ...ownerNames]);
+  const asked = new Set((names.length > 0 ? names : [car.model]).flatMap(spellings).flatMap((name) => [...makes.map((make) => [make, name]), ...soldAs(car, name)]).map(([make, name]) => `${query(make!)}&model=${encodeURIComponent(name!)}`));
+  const lists = await Promise.all([...asked].map((address) => get(`${NHTSA}/recalls/recallsByVehicle?${address}`, recallList)));
   if (lists.every((list) => list.results.length === 0)) {
     // Mercedes lists an "E-Class" as "E350" and so on, so only the letters before "Class" have to agree.
     const model = nameKey(car.model).replace(/CLASS$/, "");
-    const similar = recalled.some((name) => nameKey(name).startsWith(model) || model.startsWith(nameKey(name)));
+    // NHTSA's own list also has models without recalls, so its recall file is the better guide.
+    const similar = (filedNames.length > 0 ? filedNames : listed).some((name) => nameKey(name).startsWith(model) || model.startsWith(nameKey(name)));
     return names.length > 0 && !similar ? [] : "unmatched";
   }
   const recalls = new Map<string, Recall>();

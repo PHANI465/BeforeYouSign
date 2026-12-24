@@ -1,4 +1,4 @@
-import { type ComplaintData, type ComplaintReport, complaintsFor, modelNames } from "./complaints.ts";
+import { type ComplaintData, type ComplaintReport, complaintsFor, modelNames, recallNames } from "./complaints.ts";
 import { type Car, decodeVin, findRating, findRecalls, type Rating, type Recall, UnknownVin } from "./nhtsa.ts";
 import { MAKES, modelChoices, pickedModel } from "./makes.ts";
 import { checkVin } from "./vin.ts";
@@ -54,7 +54,7 @@ export async function lookUpModel(make: string, model: string, year: number, mil
 
 async function reportOn(car: Car, vinWarning: string | null, miles: number | null, data: ComplaintData): Promise<CarReport> {
   const [recalls, rating] = await Promise.all([
-    findRecalls(car, modelNames(data, car.make, car.year)).catch(unavailable("recall")),
+    findRecalls(car, recallNames(data, car.make, car.year), modelNames(data, car.make, car.year)).catch(unavailable("recall")),
     findRating(car).catch(unavailable("rating")),
   ]);
   return { car, vinWarning, miles, recalls, rating, complaints: complaintsFor(data, car, miles) };

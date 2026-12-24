@@ -33,7 +33,7 @@ export function matchingNames(car: ModelNames, listed: string[]): string[] {
   if (models.length === 0) return [];
   const words = (text: string) => [...text.split(/[\s,/]+/), ...text.split(/[\s,/-]+/)];
   const extras = [car.series, car.trim, ...words(car.series), ...words(car.trim)].map(nameKey).filter(Boolean);
-  extras.push(...TONNAGE.filter(([size]) => size.test(car.series)).map(([, number]) => number), "SD");
+  extras.push(...TONNAGE.filter(([size]) => size.test(car.series)).map(([, number]) => number), "SD", "SUPERDUTY");
   if (/PHEV/.test(car.electrification ?? "")) extras.push("PLUGINHYBRID", "HYBRID", "ENERGI", "PRIME");
   else if (/HEV/.test(car.electrification ?? "")) extras.push("HYBRID");
   else if (/BEV/.test(car.electrification ?? "")) extras.push("ELECTRIC", "EV", "BEV");

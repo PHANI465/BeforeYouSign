@@ -17,6 +17,7 @@ It shows the math and what to ask. It doesn't tell you what to sign, and it isn'
 - **Offer costs** use the method in the federal lending rules (Regulation Z). The tests check them against the Federal Reserve's printed rate tables.
 - **Recalls, crash ratings and VIN details** come live from [NHTSA](https://www.nhtsa.gov/nhtsa-datasets-and-apis), the US road safety agency.
 - **Owner complaints** come from NHTSA's public files. `scripts/build_complaints.py` turns 1.4 million of them into the summary in `data/complaints.json`, including the mileage at which each part gave trouble.
+- **Recall names.** NHTSA files one model's recalls under several spellings, such as "C300" and "C 300", and its lookup only answers to the exact one. `scripts/build_recall_names.py` lists them all in `data/recall_names.json`, so none are missed.
 
 NHTSA's VIN decoder, recall list and complaint list often name the same car differently, so a careless match can miss a recall. I checked the matching on 471 real cars it hadn't been tuned on, against NHTSA's full recall file:
 

@@ -1,11 +1,15 @@
 import { matchingNames, type ModelNames, nameKey } from "./match.ts";
 
+/** Written by scripts/build_recall_names.py: make, then year, then every name a recall was filed under. */
+export type RecallNames = Record<string, Record<string, string[]>>;
+
 /** Written by scripts/build_complaints.py. */
 export interface ComplaintData {
   through: string;
   bandMiles: number;
   /** Make, then model, then year: the number of complaints, and for each part its count followed by counts per mileage band. */
   makes: Record<string, Record<string, { name: string; years: Record<string, [number, Record<string, number[]>]> }>>;
+  recallNames?: RecallNames;
 }
 
 export const PART_NAMES: Record<string, string> = {
@@ -50,6 +54,9 @@ export interface ComplaintReport {
 /** Every name NHTSA has complaints under for this make and year. */
 export const modelNames = (data: ComplaintData, make: string, year: number): string[] =>
   Object.values(data.makes[nameKey(make)] ?? {}).filter((model) => model.years[year]).map((model) => model.name);
+
+/** Every name in NHTSA's recall file for this make and year. */
+export const recallNames = (data: ComplaintData, make: string, year: number): string[] => data.recallNames?.[nameKey(make)]?.[year] ?? [];
 
 const MIN_FOR_MILEAGE = 20;
 
