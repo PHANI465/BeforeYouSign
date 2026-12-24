@@ -136,6 +136,18 @@ describe("looking up a car", () => {
     }
   });
 
+  test("never keeps an answer that contains the VIN", async () => {
+    nhtsa();
+    const stub = globalThis.fetch as (url: string) => Promise<Response>;
+    const asked: [string, RequestInit & { next?: unknown }][] = [];
+    vi.stubGlobal("fetch", (url: string, options: RequestInit) => (asked.push([url, options]), stub(url)));
+    await lookUpCar(VIN, null, data);
+    const withVin = asked.filter(([url]) => url.includes(VIN));
+    expect(withVin).toHaveLength(1);
+    expect(withVin[0]![1]).toMatchObject({ cache: "no-store" });
+    expect(withVin[0]![1].next).toBeUndefined();
+  });
+
   test("asks NHTSA for its whole model list, not just the first page", async () => {
     nhtsa();
     const stub = globalThis.fetch;

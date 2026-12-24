@@ -44,8 +44,9 @@ export interface Rating {
 /** NHTSA answered, but it doesn't know this VIN. */
 export class UnknownVin extends Error {}
 
-async function get<T>(url: string, schema: z.ZodType<T>): Promise<T> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(9_000), next: { revalidate: DAY } });
+/** Answers about a model are kept for a day, to go easy on NHTSA. Answers about one VIN are never kept. */
+async function get<T>(url: string, schema: z.ZodType<T>, keep = true): Promise<T> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(9_000), ...(keep ? { next: { revalidate: DAY } } : { cache: "no-store" as const }) });
   const body: unknown = await response.json().catch(() => null);
   const parsed = schema.safeParse(body);
   // NHTSA sends status 400 with a normal empty list when it has no records, so the body decides.
@@ -65,7 +66,7 @@ const decoded = z.object({
 });
 
 export async function decodeVin(vin: string): Promise<Car> {
-  const row = (await get(`${VPIC}/DecodeVinValues/${encodeURIComponent(vin)}?format=json`, decoded)).Results[0]!;
+  const row = (await get(`${VPIC}/DecodeVinValues/${encodeURIComponent(vin)}?format=json`, decoded, false)).Results[0]!;
   if (!row.Make || !row.Model || !/^\d{4}$/.test(row.ModelYear)) throw new UnknownVin();
   const litres = Number(row.DisplacementL);
   // The decoder calls these "Toyota" "Scion xB". Everywhere else at NHTSA, Scion is the make.
