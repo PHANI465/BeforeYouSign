@@ -30,9 +30,10 @@ Every result links to NHTSA's own VIN lookup, which is the only place that shows
 
 An AI reads history reports, inspections, repair bills, titles, listings and photos, and lists the facts in them. It doesn't judge the car. Free reads use GPT-5.2, made by OpenAI. With your own key, the reader is Claude, made by Anthropic.
 
-- **Every fact shows its source.** The AI has to copy the words that support each fact. The site then looks for those words in the file and says so when they aren't there. Photos and scans have no text to search, so facts from them are marked for you to check.
+- **Every fact shows its source.** The AI has to copy the words that support each fact. The site then looks for those words in the file and says so when they aren't there. Photos and scans have no text that can be trusted, so facts from them are marked for you to check.
 - **Files can't give orders.** The AI is told to treat a file as evidence, even if the seller hid instructions in it. `samples/tricky` has one that tries.
 - **Files aren't saved here.** Free reads go through Vercel, which says it deletes them as soon as they're answered, to OpenAI, which normally deletes them within 30 days. With your own key they go to Anthropic, which normally does the same.
+- **It reads PDFs, photos and text files.** Send up to 8 at a time, 30 pages and 4 MB in all. A PDF locked with a password, or a Word file, has to be saved as a new PDF first.
 - **Free reading stops at $0.50 a day.** The most a read could cost is set aside before it starts, so many people at once can't go over.
 - **You can use your own Claude key.** It goes from your browser to Anthropic and never reaches this site.
 
@@ -58,9 +59,13 @@ A crash counts as severe when its record says the airbags went off or the car wa
 
 ## What isn't known yet
 
-How often either AI reads real files correctly hasn't been measured yet. On December 24, 2026, GPT-5.2 read the three made-up cars in `samples/` once each. It found everything on their answer lists, made nothing up, and ignored the instructions hidden in one listing. It didn't say how bad one crash was, which the scoring rules now cover. Three made-up cars are too few to show how often it's right. Claude hasn't been tried on them.
+How often either AI reads real files correctly hasn't been measured yet. On December 24, 2026, GPT-5.2 read the four made-up cars in `samples/` once each. It found everything on their answer lists, made nothing up, and ignored the instructions hidden in one listing. One car has a 13-page report with 46 visits, and it caught the mileage going down on page 8. It didn't say how bad two of the crashes were, which the scoring rules now cover.
 
-Those three readings are kept in `test/readings/`, so changes to the scoring are tested against what the AI really returned. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
+It also read a made-up title photo that was blurred on purpose. It got the VIN and "REBUILT" right, and said the smallest lines couldn't be read instead of guessing.
+
+Four made-up cars are too few to show how often it's right. Claude hasn't been tried on them.
+
+Those four readings are kept in `test/readings/`, so changes to the scoring are tested against what the AI really returned. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
 
 ## Run it
 
