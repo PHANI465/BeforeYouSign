@@ -36,6 +36,28 @@ Claude, an AI made by Anthropic, reads history reports, inspections, repair bill
 - **Free reading stops at $1 a day.** The most a read could cost is set aside before it starts, so many people at once can't go over.
 - **You can use your own Claude key.** It goes from your browser to Anthropic and never reaches this site.
 
+## How a car is scored
+
+Claude only copies out facts. Fixed rules in `src/files/judge.ts` decide what they mean, so the same facts always give the same score. Every car starts at 100 and loses points for what the files show:
+
+| What the files show | Points |
+| --- | --- |
+| A junk title, or a flood title | 60, 45 |
+| A salvage or rebuilt title, or one that says the mileage is wrong | 40 |
+| Mileage that goes down | 35 |
+| Another car's title, history report or inspection | 30 |
+| Damage on record: severe, moderate, minor | 25, 12, 4 each, 40 at most |
+| A lemon title | 25 |
+| A seller who says "no accidents", "clean title" or fewer miles when a record disagrees | 20 each |
+| A later title that leaves out an earlier brand | 15 |
+| Repairs it needs: urgent on a major part, urgent, later | 15, 8, 3 each, 30 at most |
+| A possible loan, or a repair bill for another car | 10 |
+| Smaller things, such as three years without service or a sale "as is" | 5 or 8 |
+
+The points are this site's own judgment, not an industry standard. A car only gets a score when the files include a history report and mileage on two dates. Facts whose words aren't in the file never count.
+
+## What isn't known yet
+
 How often Claude reads these files correctly hasn't been measured yet. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
 
 ## Run it

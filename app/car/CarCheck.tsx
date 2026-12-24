@@ -8,10 +8,12 @@ import { titleCase } from "../../src/car/match.ts";
 import type { CarReport, Lookup } from "../../src/car/report.ts";
 import { checkVin } from "../../src/car/vin.ts";
 import type { CheckedFacts } from "../../src/files/facts.ts";
+import { judge } from "../../src/files/judge.ts";
 import { suggestLookup } from "../../src/files/suggest.ts";
 import { readNumber } from "../../src/offers/form.ts";
 import { countFacts, FileFacts } from "./FileFacts.tsx";
 import { FilesSheet } from "./FilesSheet.tsx";
+import { Score, scoreLine } from "./Score.tsx";
 
 const EXAMPLES = [
   { label: "2003 Honda Accord", vin: "1HGCM82633A004352", miles: "140,000" },
@@ -70,12 +72,20 @@ export function CarCheck() {
     void look(vin, miles);
   };
 
+  // Facts and the car they describe are judged together, once the lookup has finished.
+  const verdict = facts && !loading ? judge(facts, report) : null;
+
   return (
     <>
       <div className="desk">
         <h1>{report ? nameOf(report) : facts ? "What the files say" : "What should you ask about this car?"}</h1>
         <div className="answer" aria-live="polite">
-          <p className="answer-main">{loading ? "Looking it up…" : report ? headline(report) : facts ? foundIn(facts) : "Enter its VIN to find out."}</p>
+          <p className="answer-main">{loading ? "Looking it up…" : verdict ? `${verdict.label}.` : report ? headline(report) : "Enter its VIN to find out."}</p>
+          {verdict && facts && (
+            <p>
+              {scoreLine(verdict)} {report ? headline(report) : foundIn(facts)}
+            </p>
+          )}
           {!report && !loading && !facts && (
             <p>The VIN is on the title, the insurance card, and a plate you can read through the driver's side of the windshield.</p>
           )}
@@ -130,6 +140,7 @@ export function CarCheck() {
               onClick={() => {
                 setVin(example.vin);
                 setMiles(example.miles);
+                setFacts(null);
                 void look(example.vin, example.miles);
               }}
             >
@@ -141,6 +152,7 @@ export function CarCheck() {
       </div>
       {(report || facts) && (
         <div className="details">
+          {verdict && facts && <Score verdict={verdict} files={facts.files} />}
           {facts && <FileFacts facts={facts} />}
           {report && <Report report={report} />}
         </div>

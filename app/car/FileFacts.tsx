@@ -1,33 +1,16 @@
-import type { Checked, CheckedFacts } from "../../src/files/facts.ts";
+import { shortDate } from "../../src/files/dates.ts";
+import type { CheckedFacts } from "../../src/files/facts.ts";
+import type { Source } from "../../src/files/judge.ts";
 import { inMiles } from "../../src/files/suggest.ts";
-
-type Source = Checked<{ file: number; page: number; quote: string }>;
+import { Quote } from "./Quote.tsx";
 
 export const countFacts = ({ files: _, ...facts }: CheckedFacts) => Object.values(facts).reduce((sum, list) => sum + list.length, 0);
 
 const capital = (text: string) => (text ? text[0]!.toUpperCase() + text.slice(1) : text);
 const sentence = (text: string) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
 
-/** "2023-02-07" becomes "Feb 7, 2023", "2023-02" becomes "Feb 2023", and anything else stays as it is. */
-export function shortDate(date: string): string {
-  const [, year, month, day] = /^(\d{4})(?:-(\d\d))?(?:-(\d\d))?$/.exec(date) ?? [];
-  if (!year) return date || "No date";
-  if (!month) return year;
-  const parsed = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day ?? 1)));
-  return Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "short", ...(day ? { day: "numeric" } : {}) });
-}
-
 export function FileFacts({ facts }: { facts: CheckedFacts }) {
-  const From = ({ source }: { source: Source }) => {
-    const file = facts.files[source.file - 1];
-    return (
-      <span className="from">
-        <q>{source.quote}</q> {file?.name ?? "Unknown file"}, page {source.page}
-        {source.proof === "missing" && <strong className="doubt">These words aren't in that file. Check it yourself.</strong>}
-        {source.proof === "picture" && <span className="doubt">Read from a picture, so check it yourself.</span>}
-      </span>
-    );
-  };
+  const From = ({ source }: { source: Source }) => <Quote source={source} files={facts.files} />;
   const List = <T extends Source>({ title, items, say }: { title: string; items: T[]; say: (item: T) => string }) =>
     items.length > 0 && (
       <div>
