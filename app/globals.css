@@ -393,7 +393,7 @@ thead th {
   gap: 1.75rem 2.5rem;
 }
 
-.ask-lists h3 {
+.details h3 {
   margin-bottom: 0.5rem;
   font-size: 1.0625rem;
 }
@@ -424,5 +424,177 @@ thead th {
   }
   .flag-good {
     right: 0;
+  }
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+nav a {
+  padding: 0.6rem 0;
+  text-decoration: none;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+nav a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.4rem;
+}
+
+.examples > span {
+  align-self: center;
+  margin-right: 0.5rem;
+}
+
+.vin-sheet {
+  max-width: 46rem;
+  margin-top: 0.75rem;
+}
+
+.vin-sheet .boxes {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.vin-box input {
+  font-size: 1.375rem;
+  letter-spacing: 0.04em;
+}
+
+.primary {
+  min-height: 3rem;
+  margin-top: 1rem;
+  padding: 0.6rem 1.4rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--pen);
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.primary:hover {
+  background: #182f92;
+}
+
+.primary:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.lead {
+  max-width: 68ch;
+  margin-bottom: 1rem;
+}
+
+.note {
+  max-width: 72ch;
+  margin-top: 0.9rem;
+  font-size: 0.9375rem;
+}
+
+.plain-list {
+  max-width: 68ch;
+  padding-left: 1.2rem;
+  font-size: 1.0625rem;
+}
+
+.plain-list li + li {
+  margin-top: 0.5rem;
+}
+
+.recalls + h3 {
+  margin-top: 2rem;
+}
+
+.recalls {
+  padding: 0;
+  border-top: 2px solid var(--ink);
+  list-style: none;
+}
+
+.recalls li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.recalls summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  min-height: 3rem;
+  padding: 0.6rem 0;
+  cursor: pointer;
+}
+
+.recalls summary::before {
+  content: "+";
+  width: 1rem;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.recalls details[open] summary::before {
+  content: "\2212";
+}
+
+.recall-part {
+  font-weight: 700;
+}
+
+.recalls details p {
+  max-width: 72ch;
+  margin: 0 0 0.75rem 2.25rem;
+}
+
+.flag-urgent {
+  padding: 0.25rem 0.8rem 0.25rem calc(var(--notch) + 0.6rem);
+  font-weight: 700;
+  clip-path: polygon(var(--notch) 0, 100% 0, 100% 100%, var(--notch) 100%, 0 50%);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem 2rem;
+  margin: 0;
+}
+
+.facts dt {
+  font-size: 0.875rem;
+}
+
+.facts dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+@media (max-width: 40rem) {
+  .vin-sheet .boxes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vin-box input {
+    font-size: 1.125rem;
+  }
+  .compact {
+    min-width: 0;
+    font-size: 0.9375rem;
+  }
+  .compact th,
+  .compact td {
+    padding-right: 0.6rem;
+  }
+  .compact thead th {
+    font-size: 0.8125rem;
+  }
+  .recalls details p {
+    margin-left: 0;
   }
 }

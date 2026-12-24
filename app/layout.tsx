@@ -3,6 +3,7 @@ import { Besley, Public_Sans } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { Nav } from "./Nav.tsx";
 
 const besley = Besley({ subsets: ["latin"], variable: "--font-besley" });
 const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans" });
@@ -21,6 +22,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Link href="/" className="wordmark">
             BeforeYouSign
           </Link>
+          <Nav />
         </header>
         <main>{children}</main>
         <footer className="site-footer">
