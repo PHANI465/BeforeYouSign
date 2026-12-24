@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { headline, questions, yearComparison } from "../src/car/advice.ts";
+import { headline, sellerQuestions, yearComparison } from "../src/car/advice.ts";
 import { type ComplaintData, complaintsFor, PART_NAMES } from "../src/car/complaints.ts";
 import { matchingNames, titleCase } from "../src/car/match.ts";
 import { type CarReport, lookUpCar } from "../src/car/report.ts";
@@ -132,7 +132,7 @@ describe("looking up a car", () => {
       const failed = await report({ recallsByVehicle: failure });
       expect(failed.recalls).toBe("unavailable");
       expect(headline(failed)).toMatch(/isn't answering/);
-      expect(questions(failed)[0]).toMatch(/NHTSA's site/);
+      expect(sellerQuestions(failed, null, null)[0]).toMatch(/NHTSA's site/);
     }
   });
 
@@ -163,7 +163,7 @@ describe("looking up a car", () => {
     const lost = await report({ "products/vehicle/models": { results: [{ model: "CIVIC" }] }, recallsByVehicle: { results: [] } }, { ...data, makes: {} });
     expect(lost.recalls).toBe("unmatched");
     expect(headline(lost)).toBe("Look up this car's recalls yourself.");
-    expect(questions(lost)[0]).toMatch(/NHTSA's site/);
+    expect(sellerQuestions(lost, null, null)[0]).toMatch(/NHTSA's site/);
   });
 
   test("won't say 'no recalls' while a similarly named model has some", async () => {

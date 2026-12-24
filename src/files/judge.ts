@@ -256,8 +256,9 @@ export function judge(facts: CheckedFacts, report: Pick<CarReport, "car" | "mile
       ...(mechanic ? { mechanic } : {}),
     });
   };
+  const aboutDamage = "What happened to the car, who repaired it, and can I see photos and receipts?";
   const crashRepair = "Are the frame, airbags and welds sound, and was earlier crash damage repaired properly?";
-  brand(["junk", "salvage", "rebuilt"], (names) => `The title says ${names}`, "The car was once damaged so badly that it was written off. That makes it worth less, and harder to insure and sell.", "What happened to the car, who repaired it, and can I see photos and receipts?", crashRepair);
+  brand(["junk", "salvage", "rebuilt"], (names) => `The title says ${names}`, "The car was once damaged so badly that it was written off. That makes it worth less, and harder to insure and sell.", aboutDamage, crashRepair);
   brand(["flood"], () => "The title says flood", "Water can cause electrical faults and rust that show up years later.", "When was the car flooded, how high did the water get, and what was replaced?", "Is there water damage under the carpets, in the wiring or in the airbag connectors?");
   brand(["odometer problem"], () => "The title says the mileage can't be trusted", "A state recorded that the odometer reading isn't the car's real mileage.", "What is the car's real mileage, and how do you know?", wear);
   brand(["lemon"], () => "The title says lemon", "The maker bought it back because of a fault it couldn't fix.", "What was the fault, and what fixed it?", "Has the fault it was bought back for come back?");
@@ -298,7 +299,7 @@ export function judge(facts: CheckedFacts, report: Pick<CarReport, "car" | "mile
       title: accidents.length === 1 ? "It has been damaged before" : `It has been damaged ${accidents.length} times`,
       why: `${accidents.map(({ date, what }) => `${isDate(date) ? `${shortDate(date)}: ` : ""}${lowerFirst(what)}`).join("; ")}.`,
       sources: accidents,
-      ask: "What was damaged, who repaired it, and can I see the receipts?",
+      ask: aboutDamage,
       mechanic: crashRepair,
     });
     const onDamage = claims.filter(({ about, text }) => about === "accidents" || /accident|wreck|crash|collision/i.test(text));
@@ -323,6 +324,7 @@ export function judge(facts: CheckedFacts, report: Pick<CarReport, "car" | "mile
   // Condition and upkeep
   const problems = usable(facts.problems);
   if (problems.length > 0) {
+    const parts = list(unique(problems.map(({ part }) => (part === "other" ? "other problems" : part === "oil change" ? "oil" : part))));
     const cost = (item: (typeof problems)[number]) => (item.urgent ? (MAJOR.has(item.part) ? POINTS.problem.majorNow : POINTS.problem.now) : POINTS.problem.later);
     add({
       level: problems.some((item) => item.urgent && MAJOR.has(item.part)) ? "serious" : "ask",
@@ -330,8 +332,8 @@ export function judge(facts: CheckedFacts, report: Pick<CarReport, "car" | "mile
       title: problems.length === 1 ? "It needs a repair" : `It needs ${problems.length} repairs`,
       why: `${problems.map(({ what, urgent }) => `${lowerFirst(what)}${urgent ? " (fix now)" : ""}`).join("; ")}.`,
       sources: problems,
-      ask: "Will you fix these first, or lower the price by what they cost?",
-      mechanic: `What will it cost to fix the ${list(unique(problems.map(({ part }) => (part === "other" ? "other problems" : part === "oil change" ? "oil" : part))))}?`,
+      ask: `Will you fix the ${parts} first, or take the cost off the price?`,
+      mechanic: `What will it cost to fix the ${parts}?`,
     });
   }
   const repairs = usable(facts.repairs);

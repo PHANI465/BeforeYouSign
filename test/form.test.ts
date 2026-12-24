@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { compareOffers } from "../src/offers/compare.ts";
 import { EXAMPLES } from "../src/offers/examples.ts";
-import { readNumber, toDraft, toOffer } from "../src/offers/form.ts";
+import { readNumber, toDraft, toOffer, priceFrom } from "../src/offers/form.ts";
 
 test.each([
   ["", null],
@@ -19,3 +19,13 @@ test.each(["abc", "-5", "1,00", "1.2.3", "5e3", "."])("points out %j instead of 
 test("examples survive being shown in the form", () => {
   for (const { offers } of EXAMPLES) expect(compareOffers(offers.map(toDraft).map(toOffer))).toEqual(compareOffers(offers));
 });
+
+test.each<[string, string | null]>([
+  ["#price=9800", "9,800"],
+  ["#price=9800.5", "9,800.5"],
+  ["", null],
+  ["#price=", null],
+  ["#price=0", null],
+  ["#price=99999999", null],
+  ["#price=<b>1</b>", null],
+])("a price passed from the car page: %s", (hash, price) => expect(priceFrom(hash)).toBe(price));

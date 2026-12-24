@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { compareOffers, type Row, type Verdict } from "../src/offers/compare.ts";
 import { money, type Offer, percent } from "../src/offers/cost.ts";
 import { EXAMPLES } from "../src/offers/examples.ts";
 import { type Every, KINDS, type Kind } from "../src/offers/fields.ts";
-import { type Draft, toDraft, toOffer } from "../src/offers/form.ts";
+import { type Draft, priceFrom, toDraft, toOffer } from "../src/offers/form.ts";
 
 const MAX_OFFERS = 4;
 const EVERY: Record<Every, string> = { week: "Every week", "two-weeks": "Every 2 weeks", month: "Every month" };
@@ -23,6 +23,13 @@ export function Compare() {
     setExample(index);
     setDrafts(index === null ? [blank(), blank()] : EXAMPLES[index]!.offers.map((offer) => toDraft(offer, nextId.current++)));
   };
+  // The used-car page links here with "#price=9800". The part after # stays in the browser.
+  useEffect(() => {
+    const price = priceFrom(location.hash);
+    if (price === null) return;
+    setExample(null);
+    setDrafts([0, 1].map(() => ({ id: nextId.current++, name: "", kind: "loan", values: { price } })));
+  }, []);
   const change = (id: number, update: Partial<Draft>) => setDrafts((all) => all.map((draft) => (draft.id === id ? { ...draft, ...update } : draft)));
 
   return (
