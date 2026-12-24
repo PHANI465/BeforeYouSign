@@ -1,0 +1,80 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { checkFacts } from "../src/files/check.ts";
+import { factsFrom, type Mark, readDate, readNumber } from "../src/files/marks.ts";
+import type { OpenedFile } from "../src/files/open.ts";
+
+const page = (text: string, words: [string, string][], kind = "history report") => {
+  let from = 0;
+  const marks: Mark[] = words.map(([label, says]) => {
+    const start = text.indexOf(says, from);
+    expect(start, says).toBeGreaterThanOrEqual(0);
+    from = start + says.length;
+    return { label, start, end: from };
+  });
+  return factsFrom([{ file: 1, page: 1, text, kind, marks }], [{ name: "paper.pdf" }]);
+};
+const asFile = (text: string): OpenedFile => ({ name: "paper.txt", type: "text/plain", data: new Uint8Array(), pages: [text] });
+
+test("dates are read however a paper writes them", () => {
+  for (const words of ["02/07/2023", "2/7/23", "2023-02-07", "February 7, 2023", "Feb 7, 2023", "7 Feb 2023", "Feb. 7th, 2023"]) expect(readDate(words), words).toBe("2023-02-07");
+  expect(readDate("Mar 2019")).toBe("2019-03");
+  expect(readDate("2019")).toBe("2019");
+  for (const words of ["13/45/2020", "Friday", "", "Smarch 3, 2020"]) expect(readDate(words), words).toBe("");
+});
+
+test("numbers are read however an ad writes them", () => {
+  expect(["$8,400.00", "$4.8k", "138,204 mi", "138k miles", "12 km", "low miles"].map(readNumber)).toEqual([8400, 4800, 138204, 138000, 12, null]);
+});
+
+describe("which date goes with what", () => {
+  test("the one on the same line", () => {
+    const facts = page("01/02/2020 10,000 mi Oil service\n03/04/2021 20,000 mi Minor damage", [
+      ["date", "01/02/2020"], ["mileage", "10,000 mi"], ["repairs:oil change", "Oil service"], ["date", "03/04/2021"], ["mileage", "20,000 mi"], ["accidents:minor", "Minor damage"],
+    ]);
+    expect(facts.mileage.map(({ date, reading }) => [date, reading])).toEqual([["2020-01-02", 10000], ["2021-03-04", 20000]]);
+    expect(facts.repairs[0]).toMatchObject({ part: "oil change", date: "2020-01-02" });
+    expect(facts.accidents[0]).toMatchObject({ severity: "minor", date: "2021-03-04", what: "Minor damage" });
+  });
+  test("the one at the top of a bill, for all the work on it", () => {
+    const facts = page("Date: 5/2/2014\nOdometer: 14,210\nNew battery installed\nFront brake pads replaced", [["date", "5/2/2014"], ["mileage", "14,210"], ["repairs:electrical", "New battery installed"], ["repairs:brakes", "Front brake pads replaced"]]);
+    expect([...facts.mileage, ...facts.repairs].map(({ date }) => date)).toEqual(["2014-05-02", "2014-05-02", "2014-05-02"]);
+  });
+  test("none, when the only date is further down", () => {
+    expect(page("SALVAGE title issued\nNext record\n01/02/2020", [["titles:salvage", "SALVAGE title issued"], ["date", "01/02/2020"]]).titles[0]!.date).toBe("");
+  });
+});
+
+test("the urgent ones are told apart, and broken VINs are left out", () => {
+  const facts = page("Brake hose leaking, do not drive\nWiper worn\nVIN 1FA DP3F29 DL000001\nVIN 1FADP", [["problems:brakes:now", "Brake hose leaking, do not drive"], ["problems:other", "Wiper worn"], ["vins", "1FA DP3F29 DL000001"], ["vins", "1FADP"]], "inspection");
+  expect(facts.problems.map(({ part, urgent }) => [part, urgent])).toEqual([["brakes", true], ["other", false]]);
+  expect(facts.vins.map(({ vin }) => vin)).toEqual(["1FADP3F29DL000001"]);
+});
+
+test("a picture is listed as something our own reader can't read", () => {
+  const facts = factsFrom([], [{ name: "title.jpg" }]);
+  expect(facts.files).toEqual([{ file: 1, kind: "other", problem: expect.stringContaining("picture") }]);
+});
+
+test("a price in thousands still counts as found in the ad", () => {
+  const text = "2015 Honda Fit, asking $4.8k";
+  const facts = page(text, [["price", "$4.8k"]], "listing");
+  expect(checkFacts(facts, [asFile(text)]).price[0]).toMatchObject({ dollars: 4800, proof: "found" });
+  facts.price[0]!.dollars = 5800;
+  expect(checkFacts(facts, [asFile(text)]).price[0]!.proof).toBe("missing");
+});
+
+test("marks on the made-up papers become the right facts, each found on its page", () => {
+  type Value = { part?: string; kind?: string; severity?: string; about?: string; urgent?: boolean; date?: string; reading?: number; unit?: string };
+  const papers = readFileSync(new URL("../training/sample.jsonl", import.meta.url), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter(({ photo }) => !photo);
+  for (const { text, kind, facts: made } of papers as { text: string; kind: string; facts: { field: string; value: Value; start: number; end: number }[] }[]) {
+    const marks = made.map(({ field, value, start, end }) => ({ start, end, label: typeof value !== "object" || field === "mileage" ? field : `${field}:${value.part ?? value.kind ?? value.severity ?? value.about}${value.urgent ? ":now" : ""}` }));
+    const facts = checkFacts(factsFrom([{ file: 1, page: 1, text, kind, marks }], [{ name: "paper" }]), [asFile(text)]);
+    expect(facts.files[0]!.kind).toBe(kind);
+    for (const field of ["mileage", "titles", "accidents", "repairs"] as const) {
+      const wanted = made.filter((fact) => fact.field === field).map(({ value }) => value.date);
+      expect(facts[field].map(({ date }) => date), `${field} in ${text}`).toEqual(wanted);
+      expect(facts[field].every(({ proof }) => proof === "found")).toBe(true);
+    }
+  }
+});
