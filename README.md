@@ -26,6 +26,18 @@ NHTSA's VIN decoder, recall list and complaint list often name the same car diff
 
 Every result links to NHTSA's own VIN lookup, which is the only place that shows whether a recall was fixed on that exact car.
 
+## Reading a seller's files
+
+Claude, an AI made by Anthropic, reads history reports, inspections, repair bills, titles, listings and photos, and lists the facts in them. It doesn't judge the car.
+
+- **Every fact shows its source.** Claude has to copy the words that support each fact. The site then looks for those words in the file and says so when they aren't there. Photos and scans have no text to search, so facts from them are marked for you to check.
+- **Files can't give orders.** Claude is told to treat a file as evidence, even if the seller hid instructions in it. `samples/tricky` has one that tries.
+- **Files aren't saved here.** They go to Anthropic, which normally deletes them within 30 days.
+- **Free reading stops at $1 a day.** The most a read could cost is set aside before it starts, so many people at once can't go over.
+- **You can use your own Claude key.** It goes from your browser to Anthropic and never reaches this site.
+
+How often Claude reads these files correctly hasn't been measured yet. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
+
 ## Run it
 
 ```
@@ -33,4 +45,6 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. `npm test` runs the tests.
+Then open http://localhost:3000. `npm test` runs the tests, which never call Claude.
+
+Reading files works with your own key and no setup. To offer free reading, set `ANTHROPIC_API_KEY`, and `KV_REST_API_URL` and `KV_REST_API_TOKEN` for an Upstash Redis database that keeps the daily count. Without all three it stays off.

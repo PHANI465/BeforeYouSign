@@ -7,7 +7,11 @@ import type { Rating, Recall } from "../../src/car/nhtsa.ts";
 import { titleCase } from "../../src/car/match.ts";
 import type { CarReport, Lookup } from "../../src/car/report.ts";
 import { checkVin } from "../../src/car/vin.ts";
+import type { CheckedFacts } from "../../src/files/facts.ts";
+import { suggestLookup } from "../../src/files/suggest.ts";
 import { readNumber } from "../../src/offers/form.ts";
+import { countFacts, FileFacts } from "./FileFacts.tsx";
+import { FilesSheet } from "./FilesSheet.tsx";
 
 const EXAMPLES = [
   { label: "2003 Honda Accord", vin: "1HGCM82633A004352", miles: "140,000" },
@@ -21,6 +25,7 @@ export function CarCheck() {
   const [problem, setProblem] = useState<string | null>(null);
   const [report, setReport] = useState<CarReport | null>(null);
   const [loading, setLoading] = useState(false);
+  const [facts, setFacts] = useState<CheckedFacts | null>(null);
   const latest = useRef(0);
 
   async function look(vinText: string, milesText: string) {
@@ -49,6 +54,17 @@ export function CarCheck() {
     else setProblem(result.problem);
   }
 
+  function filesRead(read: CheckedFacts | null) {
+    setFacts(read);
+    // The files often carry the VIN, so the person doesn't have to type it. What they did type stays.
+    const found = read && vin.trim() === "" ? suggestLookup(read) : null;
+    if (!found) return;
+    const distance = miles.trim() !== "" ? miles : (found.miles?.toLocaleString("en-US") ?? "");
+    setVin(found.vin);
+    setMiles(distance);
+    void look(found.vin, distance);
+  }
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void look(vin, miles);
@@ -57,49 +73,52 @@ export function CarCheck() {
   return (
     <>
       <div className="desk">
-        <h1>{report ? nameOf(report) : "What should you ask about this car?"}</h1>
+        <h1>{report ? nameOf(report) : facts ? "What the files say" : "What should you ask about this car?"}</h1>
         <div className="answer" aria-live="polite">
-          <p className="answer-main">{loading ? "Looking it up…" : report ? headline(report) : "Enter its VIN to find out."}</p>
-          {!report && !loading && (
+          <p className="answer-main">{loading ? "Looking it up…" : report ? headline(report) : facts ? foundIn(facts) : "Enter its VIN to find out."}</p>
+          {!report && !loading && !facts && (
             <p>The VIN is on the title, the insurance card, and a plate you can read through the driver's side of the windshield.</p>
           )}
         </div>
 
-        <form className="sheet copy-1 vin-sheet" onSubmit={submit} noValidate>
-          <div className="boxes">
-            <div className="box vin-box">
-              <label htmlFor="vin">VIN (17 characters)</label>
-              <div className="entry">
-                <input
-                  id="vin"
-                  value={vin}
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  spellCheck={false}
-                  maxLength={24}
-                  aria-invalid={problem !== null}
-                  aria-describedby={problem ? "vin-problem" : undefined}
-                  onChange={(event) => setVin(event.target.value.toUpperCase())}
-                />
+        <div className="car-sheets">
+          <form className="sheet copy-1 vin-sheet" onSubmit={submit} noValidate>
+            <div className="boxes">
+              <div className="box vin-box">
+                <label htmlFor="vin">VIN (17 characters)</label>
+                <div className="entry">
+                  <input
+                    id="vin"
+                    value={vin}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={24}
+                    aria-invalid={problem !== null}
+                    aria-describedby={problem ? "vin-problem" : undefined}
+                    onChange={(event) => setVin(event.target.value.toUpperCase())}
+                  />
+                </div>
+              </div>
+              <div className="box miles-box">
+                <label htmlFor="miles">Miles on it now (optional)</label>
+                <div className="entry">
+                  <input id="miles" inputMode="numeric" autoComplete="off" value={miles} onChange={(event) => setMiles(event.target.value)} />
+                </div>
               </div>
             </div>
-            <div className="box miles-box">
-              <label htmlFor="miles">Miles on it now (optional)</label>
-              <div className="entry">
-                <input id="miles" inputMode="numeric" autoComplete="off" value={miles} onChange={(event) => setMiles(event.target.value)} />
-              </div>
-            </div>
-          </div>
-          <button type="submit" className="primary" disabled={loading}>
-            Check this car
-          </button>
-          {problem && (
-            <p className="flag flag-stop" id="vin-problem" role="alert">
-              {problem}
-            </p>
-          )}
-          {report?.vinWarning && <p className="flag flag-stop">{report.vinWarning}</p>}
-        </form>
+            <button type="submit" className="primary" disabled={loading}>
+              Check this car
+            </button>
+            {problem && (
+              <p className="flag flag-stop" id="vin-problem" role="alert">
+                {problem}
+              </p>
+            )}
+            {report?.vinWarning && <p className="flag flag-stop">{report.vinWarning}</p>}
+          </form>
+          <FilesSheet onRead={filesRead} />
+        </div>
 
         <div className="examples" role="group" aria-label="Examples">
           <span>Or try one:</span>
@@ -120,10 +139,20 @@ export function CarCheck() {
         </div>
         <p className="privacy">The VIN is sent to NHTSA, the US road safety agency, to look the car up. This site doesn't save it.</p>
       </div>
-      {report && <Report report={report} />}
+      {(report || facts) && (
+        <div className="details">
+          {facts && <FileFacts facts={facts} />}
+          {report && <Report report={report} />}
+        </div>
+      )}
     </>
   );
 }
+
+const foundIn = (facts: CheckedFacts) => {
+  const [found, files] = [countFacts(facts), facts.files.length];
+  return `${found} ${found === 1 ? "fact" : "facts"} in ${files} ${files === 1 ? "file" : "files"}.`;
+};
 
 const nameOf = ({ car }: CarReport) => `${car.year} ${titleCase(car.make)} ${car.model}`;
 
@@ -131,7 +160,7 @@ function Report({ report }: { report: CarReport }) {
   const { car, complaints, miles, recalls, rating } = report;
   const comparison = yearComparison(report);
   return (
-    <div className="details">
+    <>
       <section>
         <h2>Ask the seller</h2>
         <ul className="plain-list">
@@ -216,7 +245,7 @@ function Report({ report }: { report: CarReport }) {
             ))}
         </dl>
       </section>
-    </div>
+    </>
   );
 }
 
