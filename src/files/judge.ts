@@ -122,7 +122,7 @@ function sortOutVins(facts: CheckedFacts, enteredVin: string | null) {
 }
 
 export function judge(facts: CheckedFacts, report: Pick<CarReport, "car" | "miles" | "recalls"> | null = null, today = new Date().toISOString().slice(0, 10)): Verdict {
-  const { own, others, unclear, isOwn, wrongCar } = sortOutVins(facts, report?.car.vin ?? null);
+  const { own, others, unclear, isOwn, wrongCar } = sortOutVins(facts, report?.car.vin || null);
   const usable = <T extends Checked<{ file: number; page: number; quote: string }>>(items: T[]) => items.filter((item) => item.proof !== "missing" && isOwn(item));
   const kindOf = (file: number) => facts.files[file - 1]?.kind;
   const findings: Finding[] = [];

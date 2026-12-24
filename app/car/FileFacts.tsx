@@ -30,8 +30,7 @@ export function FileFacts({ facts }: { facts: CheckedFacts }) {
   const troubled = facts.files.filter(({ kind, problem }) => problem || kind === "not about a car");
 
   return (
-    <section className="file-facts">
-      <h2>What the files say</h2>
+    <div className="file-facts">
       {troubled.length > 0 && (
         <ul className="plain-list file-problems">
           {troubled.map(({ file, name, kind, problem }) => (
@@ -82,6 +81,6 @@ export function FileFacts({ facts }: { facts: CheckedFacts }) {
         <List title="Owners on record" items={facts.owners} say={({ count }) => String(count)} />
         <List title="VINs" items={facts.vins} say={({ vin }) => vin} />
       </div>
-    </section>
+    </div>
   );
 }

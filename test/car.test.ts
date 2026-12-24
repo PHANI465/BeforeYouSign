@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { headline, sellerQuestions, yearComparison } from "../src/car/advice.ts";
+import { firstSteps, headline, sellerQuestions, troubleTiming, yearComparison } from "../src/car/advice.ts";
 import { type ComplaintData, complaintsFor, PART_NAMES } from "../src/car/complaints.ts";
+import { MAKES, modelChoices, pickedModel } from "../src/car/makes.ts";
 import { matchingNames, titleCase } from "../src/car/match.ts";
-import { type CarReport, lookUpCar } from "../src/car/report.ts";
+import { plainBody, plainDrive, plainPart } from "../src/car/parts.ts";
+import { type CarReport, lookUpCar, lookUpModel } from "../src/car/report.ts";
 import { checkVin } from "../src/car/vin.ts";
 
 const VIN = "1HGCM82633A004352";
@@ -208,4 +210,93 @@ test("compares the model year with the ones around it", async () => {
 
 test("names read naturally", () => {
   expect(["HONDA", "KIA", "BMW", "MERCEDES-BENZ", "328I", "CR-V", "UNITED STATES (USA)"].map(titleCase)).toEqual(["Honda", "Kia", "BMW", "Mercedes-Benz", "328I", "CR-V", "United States"]);
+});
+
+describe("picking a car from lists", () => {
+  const all = JSON.parse(readFileSync(new URL("../data/complaints.json", import.meta.url), "utf8")) as ComplaintData;
+  const labels = (make: string, year: number) => modelChoices(all, make, year).map(({ label }) => label);
+
+  test("every make has models to pick", () => {
+    for (const make of MAKES) expect(Array.from({ length: 33 }, (_, i) => modelChoices(all, make, 1995 + i).length).some(Boolean), make).toBe(true);
+  });
+
+  test("leaves out motorcycles and repeats, but keeps cars with numbers for names", () => {
+    expect(labels("Honda", 2013)).toEqual(["Accord", "Accord Crosstour", "Civic", "Civic Hybrid", "CR-V", "CR-Z", "Crosstour", "Fit", "Insight", "Odyssey", "Pilot", "Ridgeline"]);
+    expect(labels("BMW", 2011)).toEqual(expect.arrayContaining(["328i", "750Li", "M3", "X5", "1 Series"]));
+    for (const label of labels("BMW", 2011)) expect(label).not.toMatch(/ US$| SAV$|1200|1300/);
+    expect(labels("Ford", 2008)).toEqual(expect.arrayContaining(["F-150", "F-250 Super Duty"]));
+    expect(labels("Ram", 2016)).toContain("1500");
+    expect(labels("Mazda", 2014)).toContain("Mazda3");
+  });
+
+  test("a make isn't offered as its own model", () => {
+    for (const make of MAKES) for (let year = 1995; year <= 2026; year++) expect(modelChoices(all, make, year).map(({ name }) => name)).not.toContain(make.toUpperCase());
+  });
+
+  test("a make or year with nothing on file gives an empty list", () => {
+    expect(modelChoices(all, "Ford", 1950)).toEqual([]);
+    expect(modelChoices(all, "", Number.NaN)).toEqual([]);
+  });
+
+  test("a Mercedes is looked up by its badge and by its class", () => {
+    expect(pickedModel("Mercedes-Benz", "C250")).toEqual({ model: "C-Class", trim: "C250" });
+    expect(pickedModel("Mercedes-Benz", "SPRINTER 2500")).toEqual({ model: "SPRINTER 2500", trim: "" });
+    expect(pickedModel("Honda", "ACCORD")).toEqual({ model: "ACCORD", trim: "" });
+  });
+
+  test("looks up the recalls, and asks for the VIN because there isn't one", async () => {
+    nhtsa();
+    const result = await lookUpModel("Honda", "ACCORD", 2003, 125_000, all);
+    if (!result.ok) throw new Error(result.problem);
+    expect(result.report).toMatchObject({ car: { vin: "", year: 2003, make: "HONDA" }, miles: 125_000 });
+    expect(result.report.recalls).toHaveLength(4);
+    const steps = firstSteps(result.report, null);
+    expect(steps).toHaveLength(3);
+    expect(steps[0]).toMatchObject({ text: expect.stringMatching(/3 recalls.*Ask the seller for the VIN/), link: { href: "https://www.nhtsa.gov/recalls" } });
+  });
+
+  test("only takes cars from the lists", async () => {
+    vi.stubGlobal("fetch", () => { throw new Error("should not be called"); });
+    for (const [make, model, year, miles] of [["Honda", "GOLD WING", 2003, null], ["Nope", "ACCORD", 2003, null], ["Honda", "ACCORD", 1900, null], ["Honda", "ACCORD", 2003, -1]] as const) {
+      expect(await lookUpModel(make, model, year, miles, all)).toMatchObject({ ok: false });
+    }
+  });
+});
+
+describe("three things to do first", () => {
+  beforeEach(() => void vi.spyOn(console, "error").mockImplementation(() => {}));
+
+  test("always three, ending with a mechanic", async () => {
+    for (const [changes, from] of [[{}, data], [{ recallsByVehicle: new Error("offline") }, data], [{ recallsByVehicle: { results: [] } }, { ...data, makes: {} }]] as const) {
+      const steps = firstSteps(await report(changes, from), null);
+      expect(steps).toHaveLength(3);
+      expect(steps[2]!.text).toMatch(/^Have a mechanic you choose/);
+    }
+    expect(firstSteps(null, null)).toMatchObject([{ text: expect.stringMatching(/title/) }, { link: { href: "/visit" } }, { text: expect.stringMatching(/^Have a mechanic/) }]);
+  });
+
+  test("a failed recall lookup is never told as good news", async () => {
+    expect(firstSteps(await report({ recallsByVehicle: new Error("offline") }), null)[0]!.text).toMatch(/^We couldn't get/);
+  });
+
+  test("links to this exact car's recalls", async () => {
+    expect(firstSteps(await report(), null)[0]!.link!.href).toBe(`https://www.nhtsa.gov/recalls?vin=${VIN}`);
+  });
+});
+
+test("says when a part gives trouble, next to this car's miles", () => {
+  const part = { part: "engine", count: 100, withMileage: 90, stillAhead: 10, usual: { from: 50_000, to: 100_000 } };
+  expect(troubleTiming(part, null)).toBe("Half of them came between 50,000 and 100,000 miles.");
+  expect(troubleTiming(part, 20_000)).toMatch(/hasn't reached that yet/);
+  expect(troubleTiming(part, 100_000)).toMatch(/in that range now/);
+  expect(troubleTiming(part, 120_000)).toMatch(/past that/);
+  expect(troubleTiming({ ...part, usual: { from: 150_000, to: null } }, 900_000)).toMatch(/after 150,000 miles\. This car is in that range now/);
+  expect(troubleTiming({ ...part, usual: { from: 0, to: 50_000 } }, 10_000)).toMatch(/^Most came in the first 50,000 miles/);
+  expect(troubleTiming({ ...part, usual: null }, 10_000)).toMatch(/^Too few/);
+});
+
+test("government names in plain words", () => {
+  expect(["SERVICE BRAKES, HYDRAULIC:FOUNDATION COMPONENTS", "ELECTRICAL SYSTEM:INVERTER", "POWER TRAIN:AUTOMATIC TRANSMISSION", "AIR BAGS:FRONTAL", "SOMETHING NEW:PART", ""].map(plainPart)).toEqual(["Brakes", "Electrical system", "Gears and drive parts", "Airbags", "Something new", "Another part"]);
+  expect(["Hatchback/Liftback/Notchback", "Sport Utility Vehicle (SUV)/Multi-Purpose Vehicle (MPV)", "Sedan/Saloon", "Pickup", ""].map(plainBody)).toEqual(["Hatchback", "SUV", "Sedan", "Pickup", ""]);
+  expect(["FWD", "RWD", "4x2", "AWD", "4WD", ""].map(plainDrive)).toEqual(["Front wheels", "Rear wheels", "Two wheels", "All four wheels", "All four wheels", ""]);
 });

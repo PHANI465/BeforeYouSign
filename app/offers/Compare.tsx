@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { compareOffers, type Row, type Verdict } from "../src/offers/compare.ts";
-import { money, type Offer, percent } from "../src/offers/cost.ts";
-import { EXAMPLES } from "../src/offers/examples.ts";
-import { type Every, KINDS, type Kind } from "../src/offers/fields.ts";
-import { type Draft, priceFrom, toDraft, toOffer } from "../src/offers/form.ts";
+import { compareOffers, type Row, type Verdict } from "../../src/offers/compare.ts";
+import { money, type Offer, percent } from "../../src/offers/cost.ts";
+import { EXAMPLES } from "../../src/offers/examples.ts";
+import { type Every, KINDS, type Kind } from "../../src/offers/fields.ts";
+import { type Draft, priceFrom, toDraft, toOffer } from "../../src/offers/form.ts";
+import { Word } from "../Word.tsx";
 
 const MAX_OFFERS = 4;
 const EVERY: Record<Every, string> = { week: "Every week", "two-weeks": "Every 2 weeks", month: "Every month" };
@@ -23,8 +24,9 @@ export function Compare() {
     setExample(index);
     setDrafts(index === null ? [blank(), blank()] : EXAMPLES[index]!.offers.map((offer) => toDraft(offer, nextId.current++)));
   };
-  // The used-car page links here with "#price=9800". The part after # stays in the browser.
+  // The used-car page links here with "#price=9800", and the start page with "#own". The part after # stays in the browser.
   useEffect(() => {
+    if (location.hash === "#own") return load(null);
     const price = priceFrom(location.hash);
     if (price === null) return;
     setExample(null);
@@ -67,6 +69,12 @@ export function Compare() {
             </button>
           )}
         </div>
+        <p className="tap-words">
+          Tap a word to see what it means:{" "}
+          {(["down-payment", "apr", "term", "finance-charge", "lease", "add-on"] as const).map((id) => (
+            <Word key={id} id={id} />
+          ))}
+        </p>
         <p className="privacy">What you type here stays in your browser.</p>
       </div>
       <Details rows={rows} />
@@ -76,9 +84,22 @@ export function Compare() {
 
 function Answer({ verdict, offers, rows }: { verdict: Verdict; offers: Offer[]; rows: Row[] }) {
   const name = (index: number) => offers[index]!.name;
+  const only = verdict.type === "waiting" ? rows.findIndex(({ result }) => result.ok) : -1;
+  const alone = rows[only]?.result;
   return (
     <div className="answer" aria-live="polite">
-      {verdict.type === "waiting" && <p className="answer-main">Fill in two offers to find out.</p>}
+      {verdict.type === "waiting" && !alone && <p className="answer-main">Fill in an offer to see what it costs.</p>}
+      {alone?.ok && (
+        <>
+          <p className="answer-main">
+            {name(only)} costs {money(alone.cost.total)} in all.
+          </p>
+          <p>
+            {alone.cost.ending !== "return" && alone.cost.extra !== null && alone.cost.extra >= 1 && `${money(alone.cost.extra)} of that is what you pay to borrow. `}
+            Fill in a second offer to see which one costs less.
+          </p>
+        </>
+      )}
       {verdict.type === "same" && <p className="answer-main">They cost the same.</p>}
       {verdict.type === "cheapest" && (
         <>

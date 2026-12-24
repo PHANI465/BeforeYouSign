@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const PAGES = [
-  { href: "/", label: "Compare offers" },
-  { href: "/car", label: "Check a used car" },
+  { href: "/car", label: "Check a car" },
+  { href: "/visit", label: "Checklist" },
+  { href: "/offers", label: "Payments" },
+  { href: "/words", label: "Car words" },
 ] as const;
 
 export function Nav() {

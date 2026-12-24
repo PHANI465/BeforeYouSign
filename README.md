@@ -1,11 +1,14 @@
 # BeforeYouSign
 
-Two free tools for people about to borrow money or buy a used car.
+A free guide for people buying a used car who don't know about cars. Tap an answer to each question, and get the first three things to do.
 
 **Try it:** https://beforeyousign-omega.vercel.app
 
-1. **Compare offers.** Enter two or more financing offers and see what each one really costs.
-2. **Check a used car.** Look up a car's recalls, complaints and crash ratings, and check the seller's paperwork for problems.
+1. **Start.** Two or three questions with options to tap, ending in three things to do next.
+2. **Check a car.** Look up its recalls, complaints and crash ratings by make, year and model or by VIN, or have an AI read the seller's papers.
+3. **Checklist.** What to look at, listen for and smell when you see the car. It ends with what to ask the seller and a mechanic.
+4. **Payments.** See what a loan, lease or payment plan really costs, and which offer costs less.
+5. **Car words.** What words such as VIN, title, lien and APR mean. They can also be tapped wherever they appear.
 
 It shows the math and what to ask. It doesn't tell you what to sign, and it isn't financial or legal advice.
 
@@ -58,6 +61,8 @@ The AI only copies out facts. Fixed rules in `src/files/judge.ts` decide what th
 A crash counts as severe when its record says the airbags went off or the car was a total loss, even if the AI didn't call it severe. The points are this site's own judgment, not an industry standard. A car only gets a score when the files include a history report and mileage on two dates. Facts whose words aren't in the file never count.
 
 ## What isn't known yet
+
+No real beginner has tried the questions on the start page yet. Three versions were compared by having AI testers play 24 made-up buyers, without seeing where each option leads. The best parts became one version, which was then tried on people the first round didn't have. That found missing advice, such as a warning about wire transfers. In the last round, the pages fully helped 12 of 23 made-up people, partly helped 10, and failed 1. The gaps it found were then fixed, but not tested again. None of this can show how real people will do.
 
 How often either AI reads real files correctly hasn't been measured yet. On December 24, 2026, GPT-5.2 read the four made-up cars in `samples/` once each. It found everything on their answer lists, made nothing up, and ignored the instructions hidden in one listing. One car has a 13-page report with 46 visits, and it caught the mileage going down on page 8. It didn't say how bad two of the crashes were, which the scoring rules now cover.
 

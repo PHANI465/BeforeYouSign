@@ -2,6 +2,7 @@ import type { PartReport } from "./complaints.ts";
 import type { Recall } from "./nhtsa.ts";
 import type { CheckedFacts } from "../files/facts.ts";
 import type { Verdict } from "../files/judge.ts";
+import { PART_NAMES } from "./complaints.ts";
 import type { CarReport } from "./report.ts";
 
 /** A part stands out when it draws a lot of complaints and a large share of them. */
@@ -42,21 +43,22 @@ export function headline(report: CarReport): string {
 
 /** Questions the government data raises about this model. */
 function modelQuestions(report: CarReport): string[] {
-  const { miles } = report;
   const recalls = typeof report.recalls === "string" ? report.recalls : carRecalls(report.recalls);
   const part = standoutPart(report);
   const list: string[] = [];
   if (typeof recalls === "string") list.push("Which recalls apply to this car, and were they fixed? Look up its VIN on NHTSA's site before you buy.");
   else if (recalls.length > 0) list.push(`Can you show that ${recalls.length === 1 ? "the recall was" : "all the recalls were"} fixed? Dealers do recall repairs for free.`);
   if (part) {
-    const mostlyBefore = part.stillAhead !== null && part.stillAhead < part.withMileage / 2;
-    list.push(
-      miles !== null && mostlyBefore
-        ? `${hasOrHave(part.part)} the ${partName(part.part)} ever been repaired or replaced? Most complaints came at a lower mileage than this car has.`
-        : `${hasOrHave(part.part)} the ${partName(part.part)} ever been repaired or replaced, and is there a receipt?`,
-    );
+    list.push(partQuestion(report, part));
   }
   return list;
+}
+
+function partQuestion({ miles }: CarReport, part: PartReport): string {
+  const mostlyBefore = part.stillAhead !== null && part.stillAhead < part.withMileage / 2;
+  return miles !== null && mostlyBefore
+    ? `${hasOrHave(part.part)} the ${partName(part.part)} ever been repaired or replaced? Most complaints came at a lower mileage than this car has.`
+    : `${hasOrHave(part.part)} the ${partName(part.part)} ever been repaired or replaced, and is there a receipt?`;
 }
 
 /** What to ask the seller: first what the files raise, then what the model's record raises, then what to ask about any car. */
@@ -72,6 +74,53 @@ export function sellerQuestions(report: CarReport | null, verdict: Verdict | nul
     ]),
   ];
 }
+
+export interface Step {
+  text: string;
+  link?: { href: string; label: string };
+}
+
+export const recallPage = (vin: string) => `https://www.nhtsa.gov/recalls${vin ? `?vin=${vin}` : ""}`;
+
+/** The three things to do first, for someone who will read nothing else. The mechanic always comes last. */
+export function firstSteps(report: CarReport | null, verdict: Verdict | null): Step[] {
+  const steps: Step[] = (verdict?.findings ?? []).map(({ ask }) => ({ text: `Ask the seller: “${ask}”` }));
+  const part = report && standoutPart(report);
+  if (report) {
+    const recalls = typeof report.recalls === "string" ? null : carRecalls(report.recalls);
+    const { vin } = report.car;
+    const known = recalls === null ? "We couldn't get this model's recalls." : recalls.length > 0 ? `This model has had ${plural(recalls.length, "recall")}, which are safety problems the maker has to fix.` : "No recalls are listed for this model.";
+    const recall: Step = vin
+      ? { text: `${known} Check this exact car, because that shows what still needs fixing.`, link: { href: recallPage(vin), label: "Check it on NHTSA's site" } }
+      : { text: `${known} Ask the seller for the VIN, the car's own 17-character number, because only that shows what this exact car still needs.`, link: { href: recallPage(vin), label: "Check a VIN on NHTSA's site" } };
+    // A problem in the seller's own papers comes before one that only might affect the car, unless it isn't safe to drive.
+    const urgent = recalls?.some((item) => item.urgent) ?? false;
+    steps.splice(urgent ? 0 : Math.min(1, steps.length), 0, recall);
+    if (part) steps.push({ text: `Ask the seller: “${partQuestion(report, part)}”` });
+  }
+  steps.push(
+    { text: "Ask the seller for the title and the repair bills. The title should be in the seller's name." },
+    { text: "See the car in daylight, and use the checklist while you look.", link: { href: "/visit", label: "Open the checklist" } },
+  );
+  return [
+    ...steps.slice(0, 2),
+    { text: `Have a mechanic you choose look at the car before you pay.${part ? ` Ask them to check the ${partName(part.part)} first.` : ""}` },
+  ];
+}
+
+/** When a part tends to give trouble, compared with the miles on this car. */
+export function troubleTiming(part: PartReport, miles: number | null): string {
+  if (!part.usual) return "Too few owners gave their mileage to say when.";
+  const { from, to } = part.usual;
+  const n = (value: number) => value.toLocaleString("en-US");
+  const when = to === null ? `Half of them came after ${n(from)} miles.` : from === 0 ? `Most came in the first ${n(to)} miles.` : `Half of them came between ${n(from)} and ${n(to)} miles.`;
+  if (miles === null) return when;
+  if (miles < from) return `${when} This car hasn't reached that yet.`;
+  if (to === null || miles <= to) return `${when} This car is in that range now.`;
+  return `${when} This car is past that, so ask if it was repaired.`;
+}
+
+export const plainPartName = (part: string) => PART_NAMES[part] ?? part;
 
 /** What to have a mechanic look at. */
 export function mechanicChecks(report: CarReport | null, verdict: Verdict | null): string[] {

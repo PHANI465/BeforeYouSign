@@ -1,18 +1,22 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { carRecalls, headline, yearComparison } from "../../src/car/advice.ts";
-import { PART_NAMES, type PartReport } from "../../src/car/complaints.ts";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { carRecalls, firstSteps, headline, plainPartName, recallPage, troubleTiming, yearComparison } from "../../src/car/advice.ts";
 import type { Rating, Recall } from "../../src/car/nhtsa.ts";
+import { MAKES } from "../../src/car/makes.ts";
 import { titleCase } from "../../src/car/match.ts";
+import { plainBody, plainDrive, plainPart } from "../../src/car/parts.ts";
 import type { CarReport, Lookup } from "../../src/car/report.ts";
 import { checkVin } from "../../src/car/vin.ts";
 import type { CheckedFacts } from "../../src/files/facts.ts";
 import { judge } from "../../src/files/judge.ts";
 import { suggestLookup } from "../../src/files/suggest.ts";
 import { readNumber } from "../../src/offers/form.ts";
+import { Steps, useHash } from "../Start.tsx";
+import { Plain, Word } from "../Word.tsx";
 import { countFacts, FileFacts } from "./FileFacts.tsx";
 import { FilesSheet } from "./FilesSheet.tsx";
+import { PickCar } from "./PickCar.tsx";
 import { Questions } from "./Questions.tsx";
 import { Score, scoreLine } from "./Score.tsx";
 
@@ -22,7 +26,17 @@ const EXAMPLES = [
   { label: "2010 Toyota Prius", vin: "JTDKN3DU8A0000001", miles: "118,000" },
 ];
 
+/** The ways to check a car. The one in use is kept after the # in the address, so other pages can link to it. */
+const WAYS = {
+  name: { label: "By its name", note: "Make, year and model, such as a 2015 Honda Civic" },
+  vin: { label: "By its VIN", note: "The car's own 17-character number. This is the most exact." },
+  files: { label: "From papers or an ad", note: "Add photos, PDFs or screenshots, and an AI reads them" },
+} as const;
+type Way = keyof typeof WAYS;
+
 export function CarCheck() {
+  const hash = useHash();
+  const way = Object.hasOwn(WAYS, hash) ? (hash as Way) : null;
   const [vin, setVin] = useState("");
   const [miles, setMiles] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -37,24 +51,31 @@ export function CarCheck() {
   useEffect(() => {
     if (!justAnswered.current || loading) return;
     justAnswered.current = false;
+    // Folds the form away, so what to do next comes right after the answer. The back button brings it back.
+    if (location.hash.length > 1) location.hash = "answer";
     top.current?.scrollIntoView({ block: "nearest" });
   }, [facts, report, loading]);
 
   async function look(vinText: string, milesText: string) {
-    const request = ++latest.current;
     const distance = readNumber(milesText.replace(/\s*(mi|miles)$/i, ""));
     const check = checkVin(vinText);
     setReport(null);
     if (!check.ok) return setProblem(check.problem);
     if (Number.isNaN(distance)) return setProblem("Enter the mileage as a number, like 88,000.");
+    await send({ vin: check.vin, miles: distance });
+  }
+
+  async function send(car: object) {
+    const request = ++latest.current;
     setProblem(null);
+    setReport(null);
     setLoading(true);
     let result: Lookup;
     try {
       const response = await fetch("/api/car", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ vin: check.vin, miles: distance }),
+        body: JSON.stringify(car),
       });
       result = (await response.json()) as Lookup;
     } catch {
@@ -86,13 +107,16 @@ export function CarCheck() {
 
   // Facts and the car they describe are judged together, once the lookup has finished.
   const verdict = facts && !loading ? judge(facts, report) : null;
+  const answered = loading || report !== null || facts !== null;
+  // Once there's an answer, what to do next matters more than the ways to look up another car.
+  const choosing = !answered || way !== null || hash === "ways";
 
   return (
     <>
       <div className="desk">
-        <h1 ref={top}>{report ? nameOf(report) : facts ? "What the files say" : "What should you ask about this car?"}</h1>
-        <div className="answer" aria-live="polite">
-          <p className="answer-main">{loading ? "Looking it up…" : verdict ? `${verdict.label}.` : report ? headline(report) : "Enter its VIN to find out."}</p>
+        {answered ? <h1 ref={top}>{report ? nameOf(report) : facts ? "What the files say" : "One moment"}</h1> : <h1 className="ask">How do you want to check the car?</h1>}
+        <div className={answered ? "answer car-answer" : undefined} aria-live="polite">
+          {answered && <p className="answer-main">{loading ? "Looking it up…" : verdict ? `${verdict.label}.` : headline(report!)}</p>}
           {verdict && facts && (
             <p>
               {scoreLine(verdict)} {report ? headline(report) : foundIn(facts)}
@@ -100,26 +124,53 @@ export function CarCheck() {
           )}
           {!loading && (facts || report) && (
             <a className="see-details" href="#details">
-              See the details
+              See what to do next
             </a>
-          )}
-          {!report && !loading && !facts && (
-            <p>The VIN is on the title, the insurance card, and a plate you can read through the driver's side of the windshield.</p>
           )}
         </div>
 
         {report && (
           <p className="print-only">
-            VIN {report.car.vin}
+            {report.car.vin ? `VIN ${report.car.vin}` : "Looked up by name"}
             {report.miles !== null && `, ${report.miles.toLocaleString("en-US")} miles`}. Checked on {new Date().toLocaleDateString("en-US", { dateStyle: "long" })}.
           </p>
         )}
 
-        <div className="car-sheets">
+        {choosing ? (
+          <ul className={way ? "options ways" : "options"}>
+            {Object.entries(WAYS).map(([key, { label, note }]) => (
+              <li key={key}>
+                <a href={`#${key}`} aria-current={way === key ? "true" : undefined}>
+                  <span>{label}</span>
+                  {!way && <span className="option-note">{note}</span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          !loading && (
+            <p className="start-over">
+              <a href="#ways">Check another car, or add papers</a>
+            </p>
+          )
+        )}
+        {/* All three stay on the page, so switching doesn't lose what was typed or chosen. */}
+        <div className="car-sheets" hidden={way !== "name"}>
+          <PickCar busy={loading} onPick={(car) => void send(car)} />
+          {problem && way === "name" && (
+            <p className="flag flag-stop" role="alert">
+              {problem}
+            </p>
+          )}
+        </div>
+        <div className="car-sheets" hidden={way !== "vin"}>
           <form className="sheet copy-1 vin-sheet" onSubmit={submit} noValidate>
+            <p>
+              A <Word id="vin" /> has 17 letters and numbers. Look at the bottom of the windshield on the driver's side, or on the car's title or insurance card.
+            </p>
             <div className="boxes">
               <div className="box vin-box">
-                <label htmlFor="vin">VIN (17 characters)</label>
+                <label htmlFor="vin">The car's VIN</label>
                 <div className="entry">
                   <input
                     id="vin"
@@ -151,11 +202,13 @@ export function CarCheck() {
             )}
             {report?.vinWarning && <p className="flag flag-stop">{report.vinWarning}</p>}
           </form>
+        </div>
+        <div className="car-sheets" hidden={way !== "files"}>
           <FilesSheet onRead={filesRead} />
         </div>
 
-        <div className="examples" role="group" aria-label="Examples">
-          <span>Or try one:</span>
+        <div className="examples" role="group" aria-label="Examples" hidden={!choosing}>
+          <span>Just looking? See an example:</span>
           {EXAMPLES.map((example) => (
             <button
               key={example.vin}
@@ -172,14 +225,32 @@ export function CarCheck() {
             </button>
           ))}
         </div>
-        <p className="privacy">The VIN is sent to NHTSA, the US road safety agency, to look the car up. This site doesn't save it.</p>
+        <p className="privacy" hidden={!choosing}>
+          The VIN is sent to NHTSA, the US road safety agency, to look the car up. This site doesn't save it.
+        </p>
       </div>
       {(report || facts) && (
         <div className="details" id="details">
+          {!loading && (
+            <section>
+              <h2>Do these three things</h2>
+              <Steps steps={firstSteps(report, verdict)} />
+            </section>
+          )}
           {verdict && facts && <Score verdict={verdict} files={facts.files} />}
-          {!loading && <Questions report={report} verdict={verdict} facts={facts} />}
-          {facts && <FileFacts facts={facts} />}
-          {report && <Report report={report} />}
+          <div className="folds">
+            {!loading && (
+              <Fold title="Everything to ask before you buy" gist="Questions for the seller and a mechanic, to print or save">
+                <Questions report={report} verdict={verdict} facts={facts} />
+              </Fold>
+            )}
+            {facts && (
+              <Fold title="What the files say" gist={foundIn(facts)} open={countFacts(facts) === 0 || facts.files.some(({ kind, problem }) => problem || kind === "not about a car")}>
+                <FileFacts facts={facts} />
+              </Fold>
+            )}
+            {report && <Report report={report} />}
+          </div>
         </div>
       )}
     </>
@@ -191,96 +262,91 @@ const foundIn = (facts: CheckedFacts) => {
   return `${found} ${found === 1 ? "fact" : "facts"} in ${files} ${files === 1 ? "file" : "files"}.`;
 };
 
-const nameOf = ({ car }: CarReport) => `${car.year} ${titleCase(car.make)} ${car.model}`;
+const makeName = (make: string) => MAKES.find((name) => name.toUpperCase() === make) ?? titleCase(make);
+const nameOf = ({ car }: CarReport) => `${car.year} ${makeName(car.make)} ${titleCase(car.vin ? car.model : car.trim || car.model)}`;
+
+/** A part of the answer that stays closed until someone wants it. `gist` says what's inside in a few words. */
+const Fold = ({ title, gist, open, children }: { title: string; gist: string; open?: boolean; children: ReactNode }) => (
+  <details className="fold" open={open}>
+    <summary>
+      <h2>{title}</h2>
+      <span>{gist}</span>
+    </summary>
+    {children}
+  </details>
+);
 
 function Report({ report }: { report: CarReport }) {
   const { car, complaints, miles, recalls, rating } = report;
-  const comparison = yearComparison(report);
+  const own = typeof recalls === "string" ? null : carRecalls(recalls).length;
+  const rows = [
+    ["Year", String(car.year)],
+    ["Make and model", `${makeName(car.make)} ${titleCase(car.model)}`],
+    ["Version", car.trim],
+    ["Shape", plainBody(car.body)],
+    ["Doors", car.doors],
+    ["Engine", car.engine],
+    ["Fuel", car.fuel],
+    ["Wheels that drive it", plainDrive(car.drive)],
+    ["Built in", car.builtIn],
+  ] as const;
   return (
     <>
-      <section>
-        <h2>What owners complained about</h2>
+      <Fold title="What owners complained about" gist={complaints ? `${complaints.total.toLocaleString("en-US")} complaints about this model and year` : "Few or none on file"}>
         {complaints ? (
           <>
             <p className="lead">
-              Owners have filed {complaints.total.toLocaleString("en-US")} complaints with NHTSA about the {car.year} {complaints.listedAs.map(titleCase).join(" and ")}. {comparison}
+              {yearComparison(report) ?? ""} Here are the parts they named most{miles !== null && `, next to the ${miles.toLocaleString("en-US")} miles on this car${car.vin ? "" : " (the middle of the range you picked)"}`}.
             </p>
-            <div className="table-scroll" role="region" aria-label="Complaints by part" tabIndex={0}>
-              <table className="compact">
-                <thead>
-                  <tr>
-                    <th scope="col">Part</th>
-                    <th scope="col">Complaints</th>
-                    <th scope="col">Usual mileage</th>
-                    {miles !== null && <th scope="col">After {miles.toLocaleString("en-US")} miles</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {complaints.parts.map((part) => (
-                    <tr key={part.part}>
-                      <th scope="row">{PART_NAMES[part.part]}</th>
-                      <td>{part.count.toLocaleString("en-US")}</td>
-                      <td>{usualMiles(part)}</td>
-                      {miles !== null && <td>{part.stillAhead === null ? "Not enough data" : `${Math.round((part.stillAhead / part.withMileage) * 100)}%`}</td>}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="bill">
+              {complaints.parts.map((part) => (
+                <li key={part.part}>
+                  <div>
+                    <h3>{plainPartName(part.part)}</h3>
+                    <p>{troubleTiming(part, miles)}</p>
+                  </div>
+                  <span className="bill-points">
+                    {part.count.toLocaleString("en-US")}
+                    <span className="visually-hidden"> complaints</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
             <p className="note">
-              These are owners' reports, not confirmed defects, and popular cars get more of them. Usual mileage covers the middle half of the complaints that gave one, rounded to 25,000 miles. Data through{" "}
-              {longDate(complaints.through)}.
+              These are what owners told NHTSA, the US road safety agency. Nobody has checked each one, and popular cars get more of them. Miles are rounded to 25,000. Data through {longDate(complaints.through)}, listed
+              under {complaints.listedAs.map(titleCase).join(" and ")}.
             </p>
           </>
         ) : (
           <p className="lead">Fewer than five complaints are on file under this model's name, or NHTSA lists it under a different name.</p>
         )}
-      </section>
+      </Fold>
 
-      <section>
-        <h2>Recalls</h2>
+      <Fold title="Recalls" gist={own === null ? "We couldn't get these. Check the VIN yourself." : own === 0 ? "None listed for this model and year" : `${own} for this model and year`}>
         <Recalls recalls={recalls} vin={car.vin} />
-      </section>
+      </Fold>
 
-      <section>
-        <h2>Crash ratings</h2>
+      <Fold title="Crash test stars" gist={rating === null ? "Not tested" : rating === "unavailable" ? "Not answering right now" : rating.overall ? `${rating.overall} of 5 overall` : "Tested in part"}>
         <Ratings rating={rating} />
-      </section>
+      </Fold>
 
-      <section>
-        <h2>What this VIN says</h2>
-        <p className="lead">If any of this doesn't match the car in front of you, stop and find out why.</p>
-        <dl className="facts">
-          {(
-            [
-              ["Year", String(car.year)],
-              ["Make and model", `${titleCase(car.make)} ${car.model}`],
-              ["Trim", car.trim],
-              ["Body", car.body],
-              ["Doors", car.doors],
-              ["Engine", car.engine],
-              ["Fuel", car.fuel],
-              ["Drive", car.drive],
-              ["Built in", car.builtIn],
-            ] as const
-          )
-            .filter(([, value]) => value)
-            .map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-        </dl>
-      </section>
+      {car.vin && (
+        <Fold title="What the VIN says the car is" gist="Compare it with the car in front of you">
+          <p className="lead">If any of this doesn't match the car in front of you, stop and find out why.</p>
+          <dl className="facts">
+            {rows
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+          </dl>
+        </Fold>
+      )}
     </>
   );
-}
-
-function usualMiles({ usual }: PartReport): string {
-  if (!usual) return "Not enough data";
-  const from = usual.from.toLocaleString("en-US");
-  return usual.to === null ? `${from} and up` : `${from} to ${usual.to.toLocaleString("en-US")}`;
 }
 
 const longDate = (iso: string) => {
@@ -290,8 +356,8 @@ const longDate = (iso: string) => {
 
 function Recalls({ recalls, vin }: { recalls: CarReport["recalls"]; vin: string }) {
   const exact = (
-    <a href={`https://www.nhtsa.gov/recalls?vin=${vin}`} target="_blank" rel="noreferrer">
-      Check this exact car on NHTSA's site
+    <a href={recallPage(vin)} target="_blank" rel="noreferrer">
+      {vin ? "Check this exact car on NHTSA's site" : "Check a VIN on NHTSA's site"}
     </a>
   );
   if (recalls === "unmatched") return <p className="lead">NHTSA lists this model under a name we couldn't match, so this car may have recalls. {exact} before you buy.</p>;
@@ -301,6 +367,7 @@ function Recalls({ recalls, vin }: { recalls: CarReport["recalls"]; vin: string 
   return (
     <>
       <p className="lead">
+        <Plain>A recall is a safety problem the maker has to fix.</Plain>{" "}
         {own.length === 0
           ? "NHTSA lists no recalls for this model and year. "
           : `${own.length === 1 ? "This is" : `These ${own.length} are`} for this model and year. Some may not apply to this car, and a special version can have others. `}
@@ -331,7 +398,7 @@ function RecallItem({ recall }: { recall: Recall }) {
     <li>
       <details>
         <summary>
-          <span className="recall-part">{partLabel(recall.part)}</span>
+          <span className="recall-part">{plainPart(recall.part)}</span>
           <span className="recall-date">{longDate(recall.date)}</span>
           {recall.urgent && <span className="flag flag-urgent">{recall.urgent === "park outside" ? "Fire risk: park outside" : "Don't drive until fixed"}</span>}
         </summary>
@@ -342,12 +409,6 @@ function RecallItem({ recall }: { recall: Recall }) {
       </details>
     </li>
   );
-}
-
-/** "ELECTRICAL SYSTEM:12V/24V/48V BATTERY" becomes "Electrical system: 12v/24v/48v battery". */
-function partLabel(raw: string): string {
-  const text = raw.toLowerCase().replaceAll(":", ": ").replace(/(\d)v\b/g, "$1V");
-  return text ? text[0]!.toUpperCase() + text.slice(1) : "Recall";
 }
 
 function Ratings({ rating }: { rating: CarReport["rating"] }) {

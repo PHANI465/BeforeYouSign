@@ -1,5 +1,5 @@
-import { Compare } from "./Compare.tsx";
+import { Start } from "./Start.tsx";
 
 export default function Page() {
-  return <Compare />;
+  return <Start />;
 }
