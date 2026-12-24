@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import type { FreeReading } from "../../src/files/budget.ts";
 import type { CheckedFacts } from "../../src/files/facts.ts";
 import { MAX_BYTES, MAX_FILES } from "../../src/files/open.ts";
 import type { FilesAnswer } from "../api/files/route.ts";
@@ -47,7 +48,7 @@ async function readWithOwnKey(files: File[], apiKey: string): Promise<FilesAnswe
 
 export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) => void }) {
   const [files, setFiles] = useState<File[]>([]);
-  const [free, setFree] = useState<boolean | null>(null);
+  const [free, setFree] = useState<FreeReading | null>(null);
   const [ownKey, setOwnKey] = useState(false);
   const [key, setKey] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -57,10 +58,10 @@ export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) =>
   useEffect(() => {
     fetch("/api/files")
       .then((response) => response.json())
-      .then((answer: { free: boolean }) => setFree(answer.free))
-      .catch(() => setFree(false));
+      .then((answer: { free: FreeReading }) => setFree(answer.free))
+      .catch(() => setFree("off"));
   }, []);
-  const useOwnKey = ownKey || free === false;
+  const useOwnKey = ownKey || free === "off" || free === "used up";
 
   function add(chosen: Iterable<File>) {
     const all = [...files, ...chosen].filter((file, i, list) => list.findIndex((other) => other.name === file.name && other.size === file.size) === i);
@@ -122,6 +123,7 @@ export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) =>
           event.target.value = "";
         }}
       />
+      {free === "used up" && <p className="free-note">Today's free reads are used up. They start again at midnight UTC, or you can use your own Claude key now.</p>}
       {files.length > 0 && useOwnKey && (
         <div className="boxes key-boxes">
           <div className="box wide">
@@ -146,7 +148,7 @@ export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) =>
           </button>
         )}
       </div>
-      {files.length > 0 && free && (
+      {files.length > 0 && free === "ready" && (
         <button type="button" className="remove" onClick={() => setOwnKey(!ownKey)}>
           {ownKey ? "Use a free read instead" : "Use my own Claude key instead"}
         </button>

@@ -1,8 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { reserve, upstashCounter } from "../../../src/files/budget.ts";
+import { type FreeReading, freeReading, reserve, upstashCounter } from "../../../src/files/budget.ts";
 import type { CheckedFacts } from "../../../src/files/facts.ts";
 import { FileProblem, openFiles } from "../../../src/files/open.ts";
-import { explain, readFiles } from "../../../src/files/read.ts";
+import { explain, LEAST_HOLD, readFiles } from "../../../src/files/read.ts";
 
 /** Reading a long set of files can take a few minutes. */
 export const maxDuration = 300;
@@ -17,8 +17,9 @@ function setUp() {
   return counter && apiKey ? { counter, client: new Anthropic({ apiKey, maxRetries: 0, timeout: 280_000 }) } : null;
 }
 
-export function GET() {
-  return Response.json({ free: setUp() !== null }, { headers: { "cache-control": "no-store" } });
+export async function GET() {
+  const free: FreeReading = await freeReading(upstashCounter(), Boolean(process.env.ANTHROPIC_API_KEY), LEAST_HOLD);
+  return Response.json({ free }, { headers: { "cache-control": "no-store" } });
 }
 
 export async function POST(request: Request) {
