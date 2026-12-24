@@ -51,7 +51,9 @@ function quoteOf(text: string, { start, end }: Mark): string {
   const from = text.lastIndexOf("\n", start - 1) + 1;
   const to = text.indexOf("\n", end);
   const line = text.slice(from, to < 0 ? text.length : to);
-  return (line.length <= 160 ? line : text.slice(start, Math.min(end, start + 160))).trim();
+  const quote = (line.length <= 160 ? line : text.slice(start, Math.min(end, start + 160))).trim();
+  // A new car's "12" miles, alone on its line, could be found anywhere, so it's quoted with the words around it.
+  return quote.length >= 3 ? quote : text.slice(Math.max(0, start - 40), end + 40).trim();
 }
 
 /** The date that goes with some words: the one on their line, or else the nearest one, counting lines. */

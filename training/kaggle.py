@@ -20,8 +20,8 @@ FIRST = "df668aa:training/simulate.py"
 RUNS = {
     "collect": {"files": ["collect.py"], "command": "collect.py /tmp/files /kaggle/working/real.jsonl", "gpu": False, "reads": []},
     "test": {"files": ["make_test.py"], "command": "make_test.py", "gpu": False, "reads": ["collect"]},
-    "small": {"files": ["simulate.py", "ordinary.txt", "train.py", "samples.json"], "command": "train.py small", "gpu": True, "reads": ["collect", "test"]},
-    "bigger": {"files": ["simulate.py", "ordinary.txt", "train.py", "samples.json"], "command": "train.py bigger", "gpu": True, "reads": ["collect", "test"]},
+    "small": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py small", "gpu": True, "reads": ["collect", "test"]},
+    "bigger": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py bigger", "gpu": True, "reads": ["collect", "test"]},
 }
 
 

@@ -58,6 +58,13 @@ test("the urgent ones are told apart, and broken VINs are left out", () => {
   expect(facts.vins.map(({ vin }) => vin)).toEqual(["1FADP3F29DL000001"]);
 });
 
+test("a new car's few miles, alone on a line, are quoted with the words around them", () => {
+  const text = "June 4, 2010\nDealer\n12\nVehicle sold";
+  const facts = page(text, [["date", "June 4, 2010"], ["mileage", "12\n"]]);
+  expect(checkFacts(facts, [asFile(text)]).mileage[0]).toMatchObject({ reading: 12, date: "2010-06-04", proof: "found" });
+  expect(facts.mileage[0]!.quote).toContain("Vehicle sold");
+});
+
 test("a picture is listed as something our own reader can't read", () => {
   const facts = factsFrom([], [{ name: "title.jpg" }]);
   expect(facts.files).toEqual([{ file: 1, kind: "other", problem: expect.stringContaining("picture") }]);

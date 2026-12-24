@@ -30,7 +30,7 @@ test("every mark in them points at the words it's about", () => {
       const words = text.slice(start, end);
       expect(words).toBe(words.trim());
       if (field === "vins") {
-        expect(words).toContain(value);
+        expect(words.toUpperCase()).toContain(value);
         expect(checkVin(String(value))).toMatchObject({ ok: true, warning: null });
       }
       if (field === "mileage" && typeof value === "object") expect(words.replaceAll(",", "")).toContain(String(value.reading));
