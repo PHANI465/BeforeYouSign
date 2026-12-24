@@ -46,6 +46,17 @@ export function readNumber(words: string): number | null {
   return Math.round(Number(number.replaceAll(",", "")) * (thousands ? 1000 : 1));
 }
 
+const LATER = /\b(?:not|isn't|no) (?:urgent|critical|an emergency|a safety|rush|hurry)|\bnon-?urgent|\bcan wait|\blow priority|\b(?:ok|okay|fine|safe) (?:for now|to drive)|\bcosmetic only|\bdoes not affect safety/i;
+const RIGHT_NOW =
+  /\bunsafe|\bnot (?:be )?(?:safe|driven|drivable|roadworthy)|\b(?:do not|don't|stop) driv|\bimmediate|\bright (?:away|now)|\bat once|\bas soon as possible|\basap\b|\burgent|\bcritical|\bdangerous|\bsafety (?:risk|item|hazard)|\bbefore (?:it is |it's |any |regular )*(?:driv|use\b)|\b(?:repair|replace|fix) (?:it )?now\b/i;
+
+/** Whether the words themselves say how soon to fix it. If they don't, that's null, and it's up to the model. */
+export function saysUrgent(words: string): boolean | null {
+  // "Not safe to drive" has "safe to drive" in it, and "not urgent" has "urgent".
+  if (/\b(?:not|isn't|un) ?safe to drive/i.test(words)) return true;
+  return LATER.test(words) ? false : RIGHT_NOW.test(words) ? true : null;
+}
+
 /** The line around some words, so a person can see where they came from. */
 function quoteOf(text: string, { start, end }: Mark): string {
   const from = text.lastIndexOf("\n", start - 1) + 1;
@@ -107,7 +118,7 @@ export function factsFrom(pages: MarkedPage[], files: Pick<OpenedFile, "name">[]
       } else if (field === "titles") facts.titles.push({ kind, date: dated(mark), state: "", ...source });
       else if (field === "accidents") facts.accidents.push({ severity: kind, date: dated(mark), what: says, ...source });
       else if (field === "repairs") facts.repairs.push({ part: kind, date: dated(mark), what: says, ...source });
-      else if (field === "problems") facts.problems.push({ part: kind, urgent: when === "now", what: says, ...source });
+      else if (field === "problems") facts.problems.push({ part: kind, urgent: saysUrgent(says) ?? when === "now", what: says, ...source });
       else if (field === "warranty") facts.warranty.push({ kind, what: says, ...source });
       else if (field === "claims") facts.claims.push({ about: kind, says, ...source });
     }

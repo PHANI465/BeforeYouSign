@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { checkFacts } from "../src/files/check.ts";
-import { factsFrom, type Mark, readDate, readNumber } from "../src/files/marks.ts";
+import { factsFrom, type Mark, readDate, readNumber, saysUrgent } from "../src/files/marks.ts";
 import type { OpenedFile } from "../src/files/open.ts";
 
 const page = (text: string, words: [string, string][], kind = "history report") => {
@@ -63,6 +63,15 @@ test("a new car's few miles, alone on a line, are quoted with the words around t
   const facts = page(text, [["date", "June 4, 2010"], ["mileage", "12\n"]]);
   expect(checkFacts(facts, [asFile(text)]).mileage[0]).toMatchObject({ reading: 12, date: "2010-06-04", proof: "found" });
   expect(facts.mileage[0]!.quote).toContain("Vehicle sold");
+});
+
+test("plain words about how soon to fix something win over the model's guess", () => {
+  for (const words of ["Do not drive until repaired", "Not safe to drive", "Vehicle should not be driven", "Replace before regular driving", "UNSAFE", "Needs repair right away", "Critical"]) expect(saysUrgent(words), words).toBe(true);
+  for (const words of ["Not urgent", "Can wait", "Not a safety issue", "Low priority", "No rush", "Safe to drive for now"]) expect(saysUrgent(words), words).toBe(false);
+  for (const words of ["Brake pads worn to 3 mm", "Check engine light on", "Noise when driving", "Monitor", "Safety belt frayed"]) expect(saysUrgent(words), words).toBeNull();
+  const text = "Rear pads worn. Not urgent\nHose cracked. Do not drive\nHorn weak";
+  const facts = page(text, [["problems:brakes:now", "Rear pads worn. Not urgent"], ["problems:brakes", "Hose cracked. Do not drive"], ["problems:electrical:now", "Horn weak"]], "inspection");
+  expect(facts.problems.map(({ urgent }) => urgent)).toEqual([false, true, true]);
 });
 
 test("a picture is listed as something our own reader can't read", () => {
