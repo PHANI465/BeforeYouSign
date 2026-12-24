@@ -769,6 +769,483 @@ strong.doubt {
   min-width: 0;
 }
 
+/* Questions with options to tap. Each option is a slip of paper on the desk. */
+.desk .ask {
+  max-width: 22ch;
+  color: var(--canary-copy);
+  font: 700 clamp(1.875rem, 4.6vw, 3.25rem) / 1.12 var(--display);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.ask:focus,
+.pick-car h2:focus {
+  outline: 0;
+}
+
+.ask-help {
+  max-width: 60ch;
+  margin-top: 0.75rem;
+  font-size: 1.0625rem;
+}
+
+.start {
+  min-height: calc(100svh - 11rem);
+}
+
+.options {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 40rem;
+  margin-top: 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.options a {
+  display: block;
+  min-height: 3.5rem;
+  padding: 0.85rem 1.1rem;
+  border-left: 0.5rem solid var(--gold-copy);
+  background: #fff;
+  color: var(--ink);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-decoration: none;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
+}
+
+.options a:hover,
+.options a[aria-current] {
+  background: var(--canary-copy);
+}
+
+.option-note {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.options.ways {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+}
+
+.options.ways a {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.8rem;
+  font-size: 1rem;
+}
+
+.desk .car-answer {
+  min-height: 0;
+}
+
+.desk .options :focus-visible,
+.start-over :focus-visible,
+.desk .tap-words > .word:focus-visible,
+.steps-done :focus-visible,
+.see-details:focus-visible {
+  outline-color: var(--canary-copy);
+}
+
+.start-over {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.start-over button,
+.start-over a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.first-steps {
+  max-width: 46rem;
+  margin-top: 1.5rem;
+}
+
+.sheet h2 {
+  font: 700 1.375rem/1.3 var(--display);
+}
+
+.steps {
+  max-width: 46rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps > li {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  padding: 1.1rem 0;
+  border-top: 1px solid var(--rule);
+  counter-increment: step;
+  font-size: 1.0625rem;
+}
+
+.sheet .steps > li:first-child {
+  margin-top: 0.75rem;
+}
+
+.steps > li:last-child {
+  padding-bottom: 0.25rem;
+}
+
+.steps > li::before {
+  content: counter(step);
+  grid-row: span 2;
+  color: var(--pen);
+  font: 700 1.75rem/1.1 var(--display);
+}
+
+.steps .secondary {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: 0.7rem;
+}
+
+/* A car word that explains itself. */
+.word {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: left;
+  text-decoration: underline dotted 2px;
+  text-underline-offset: 0.2em;
+}
+
+.sheet .word,
+.details .word {
+  color: var(--pen);
+}
+
+.meaning {
+  width: min(26rem, calc(100vw - 2rem));
+  max-height: 80svh;
+  padding: 1.25rem;
+  overflow-y: auto;
+  border: 0;
+  background: var(--canary-copy);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+}
+
+.meaning::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.meaning > strong,
+.meaning > span {
+  display: block;
+}
+
+.meaning > strong {
+  font: 700 1.375rem/1.3 var(--display);
+}
+
+.meaning > span {
+  margin-top: 0.5rem;
+}
+
+.tap-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.1rem;
+  margin-top: 1.25rem;
+}
+
+.tap-words > .word {
+  min-height: 2.75rem;
+}
+
+/* Picking the car */
+.pick-car > p {
+  margin-top: 0.35rem;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.small-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+}
+
+.tiles button {
+  min-height: 3rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--pen);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.tiles button:hover,
+.tiles button[aria-pressed="true"] {
+  background: var(--canary-copy);
+}
+
+.tiles .tile-more {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.picked button {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+}
+
+.picked button span {
+  margin-left: 0.3rem;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+.car-sheets[hidden],
+.examples[hidden] {
+  display: none;
+}
+
+/* The checklist for seeing a car */
+.steps-done {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps-done button {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.steps-done button:hover {
+  text-decoration: underline;
+}
+
+.steps-done button[aria-current] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.4rem;
+}
+
+.checks {
+  max-width: 46rem;
+  margin-top: 1rem;
+}
+
+.checks fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 1.1rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.checks fieldset:first-of-type {
+  padding-top: 0;
+}
+
+.checks legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.checks legend + * {
+  clear: both;
+}
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.picks input {
+  position: absolute;
+  opacity: 0;
+}
+
+.picks span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.picks span:hover {
+  background: var(--canary-copy);
+}
+
+.picks input:checked + span {
+  border-color: var(--pen);
+  background: var(--pen);
+  color: #fff;
+  font-weight: 700;
+}
+
+.picks input:focus-visible + span {
+  outline: 3px solid var(--pen);
+  outline-offset: 2px;
+}
+
+.checks section + section,
+.checks .lead + section {
+  margin-top: 1.5rem;
+}
+
+.checks h2 {
+  margin-bottom: 0.5rem;
+}
+
+/* Parts of an answer that open when tapped */
+.folds {
+  border-top: 2px solid var(--ink);
+}
+
+.fold {
+  border-bottom: 1px solid var(--rule);
+}
+
+.fold > summary {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: baseline;
+  padding: 1rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::before {
+  content: "+";
+  grid-row: span 2;
+  color: var(--pen);
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.fold[open] > summary::before {
+  content: "\2212";
+}
+
+.fold > summary h2 {
+  margin: 0;
+  font-size: 1.375rem;
+}
+
+.fold > summary span {
+  grid-column: 2;
+}
+
+.fold > :not(summary) {
+  margin-left: 2rem;
+}
+
+.fold > :last-child {
+  margin-bottom: 1.75rem;
+}
+
+.find-word {
+  max-width: 34rem;
+  margin-top: 1.25rem;
+}
+
+.find-word .box {
+  border-width: 1px;
+}
+
+.word-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1.75rem 3rem;
+  margin: 0;
+}
+
+.word-list > div {
+  scroll-margin-top: 1rem;
+}
+
+.word-list > :target {
+  margin: -0.75rem;
+  padding: 0.75rem;
+  background: var(--canary-copy);
+}
+
+.word-list dt {
+  font: 700 1.25rem/1.3 var(--display);
+}
+
+.word-list dd {
+  margin: 0.35rem 0 0;
+}
+
+@media (max-width: 40rem) {
+  .fold > :not(summary) {
+    margin-left: 0;
+  }
+  .site-header {
+    padding-block: 0.75rem 0.25rem;
+  }
+  nav {
+    gap: 0 1rem;
+    font-size: 0.9375rem;
+  }
+}
+
 @media (max-width: 40rem) {
   .vin-box input {
     font-size: 1.125rem;
@@ -801,11 +1278,16 @@ strong.doubt {
   }
   nav,
   .car-sheets,
+  .options,
+  .steps-done,
+  .start-over,
   .examples,
   .add-sheet,
   .privacy,
   .see-details,
-  .report-actions {
+  .report-actions,
+  .steps .secondary,
+  .checks .file-actions {
     display: none;
   }
   .site-header,
@@ -850,5 +1332,11 @@ strong.doubt {
   }
   .flag {
     print-color-adjust: exact;
+  }
+  .desk .ask {
+    color: var(--ink);
+  }
+  .fold > summary::before {
+    content: none;
   }
 }

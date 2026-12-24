@@ -1,9 +1,9 @@
 {
   "name": "before-you-sign",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
-  "description": "Compare what financing offers really cost, and check a used car before you buy it.",
+  "description": "A step-by-step guide to buying a used car, for people who do not know about cars.",
   "engines": {
     "node": ">=22.12"
   },

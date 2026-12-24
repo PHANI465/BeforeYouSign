@@ -5,13 +5,14 @@ import type { CarReport } from "../../src/car/report.ts";
 import type { CheckedFacts } from "../../src/files/facts.ts";
 import type { Verdict } from "../../src/files/judge.ts";
 import { askingPrice } from "../../src/files/suggest.ts";
+import { Plain } from "../Word.tsx";
 
 export function Questions({ report, verdict, facts }: { report: CarReport | null; verdict: Verdict | null; facts: CheckedFacts | null }) {
-  // On paper there is nothing to click, so the sources behind each point are opened first.
+  // On paper there is nothing to click, so everything that is folded away is opened first.
   useEffect(() => {
     let opened: HTMLDetailsElement[] = [];
     const open = () => {
-      opened = [...document.querySelectorAll<HTMLDetailsElement>(".bill details:not([open])")];
+      opened = [...document.querySelectorAll<HTMLDetailsElement>(".details details:not([open])")];
       for (const item of opened) item.open = true;
     };
     const close = () => {
@@ -32,15 +33,16 @@ export function Questions({ report, verdict, facts }: { report: CarReport | null
   ] as const;
 
   return (
-    <section>
-      <h2>Ask before you buy</h2>
+    <>
       <div className="ask-lists">
         {lists.map(([who, questions]) => (
           <div key={who}>
             <h3>{who}</h3>
             <ul>
               {questions.map((question) => (
-                <li key={question}>{question}</li>
+                <li key={question}>
+                  <Plain>{question}</Plain>
+                </li>
               ))}
             </ul>
           </div>
@@ -51,11 +53,11 @@ export function Questions({ report, verdict, facts }: { report: CarReport | null
           Print or save as PDF
         </button>
         {price !== null && (
-          <Link href={`/#price=${price}`} className="secondary">
+          <Link href={`/offers#price=${price}`} className="secondary">
             Compare ways to pay ${price.toLocaleString("en-US")}
           </Link>
         )}
       </div>
-    </section>
+    </>
   );
 }

@@ -100,8 +100,8 @@ export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) =>
         if (!reading) add(event.dataTransfer.files);
       }}
     >
-      <h2>Have files for it?</h2>
-      <p>Add its history report, inspection, repair bills, title or listing. PDFs, photos and text files all work.</p>
+      <h2>Add what you have</h2>
+      <p>A history report, an inspection, repair bills, the title, or the ad. Photos, screenshots, PDFs and text files all work. One is enough to start.</p>
 
       {files.length > 0 && (
         <ul className="file-list">

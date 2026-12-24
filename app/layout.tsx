@@ -9,8 +9,8 @@ const besley = Besley({ subsets: ["latin"], variable: "--font-besley" });
 const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans" });
 
 export const metadata: Metadata = {
-  title: { default: "BeforeYouSign: what does that offer really cost?", template: "%s | BeforeYouSign" },
-  description: "Compare what financing offers really cost, and check a used car before you buy it.",
+  title: { default: "BeforeYouSign: buying a used car, one step at a time", template: "%s | BeforeYouSign" },
+  description: "Answer a few questions by tapping, and get the first three things to do before you buy a used car. No car knowledge needed.",
 };
 export const viewport: Viewport = { themeColor: "#17453a" };
 
