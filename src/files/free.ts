@@ -3,7 +3,7 @@ import { base64, heading, INSTRUCTIONS, MAX_OUTPUT, request } from "./ask.ts";
 import { costOfTokens, DAILY_LIMIT } from "./budget.ts";
 import { checkFacts } from "./check.ts";
 import { AskedFacts, type CheckedFacts, ReadFacts } from "./facts.ts";
-import { FileProblem, type OpenedFile } from "./open.ts";
+import { FileProblem, isPicture, type OpenedFile } from "./open.ts";
 
 /** One of the models Vercel's free monthly credit covers. No Claude model is. */
 const MODEL = "openai/gpt-5.2";
@@ -12,18 +12,19 @@ const URL = "https://ai-gateway.vercel.sh/v1/responses";
 /** Vercel adds a short-lived token to every request it passes to this site. It proves which site is asking, so there is no key to keep. */
 export const tokenFrom = (request: Request) => request.headers.get("x-vercel-oidc-token");
 
-/** The most a picture or a PDF page can count for: 2048 by 2048 pixels, in squares of 32, times 1.2. */
-const PAGE_TOKENS = 5_000;
-/** Enough for the most pages a person can send. It also bounds what one read can cost. */
+/** The most a picture can count for: 2048 by 2048 pixels, in squares of 32, times 1.2. */
+const PICTURE_TOKENS = 5_000;
+/** A PDF page of text has only counted for its words so far. This leaves room for more. */
+const PAGE_TOKENS = 1_500;
+/** Enough for the most pages a person can send. It also keeps what one read should cost within a day's limit. */
 const MAX_INPUT = 185_000;
 /** What even the shortest read sets aside. */
 export const LEAST_HOLD = costOfTokens(0, MAX_OUTPUT);
 
 /** More than the files should count for, since there is no way to ask first. Text is usually about four letters to a token. */
 export function mostTokens(files: OpenedFile[]): number {
-  const pages = files.reduce((sum, { type, pages }) => sum + (type === "text/plain" ? 0 : pages.length), 0);
-  const letters = files.reduce((sum, { pages }) => sum + pages.reduce((all, page) => all + page.length, 0), 0);
-  return 4_000 + pages * PAGE_TOKENS + Math.ceil(letters / 2);
+  const each = files.flatMap((file) => file.pages.map((text, page) => (isPicture(file, page) ? PICTURE_TOKENS : PAGE_TOKENS) + Math.ceil(text.length / 2)));
+  return each.reduce((sum, tokens) => sum + tokens, 4_000);
 }
 
 const FORMAT = {
@@ -120,7 +121,8 @@ export async function readFree(token: string, files: OpenedFile[], hold: Hold, a
 export function explainFree(error: unknown): string {
   if (error instanceof FileProblem) return error.message;
   const status = error instanceof TurnedAway ? error.status : 0;
-  if (error instanceof NothingLeft || status === 402) return "Free reads are used up for now. Try again tomorrow, or use your own Claude key.";
+  if (error instanceof NothingLeft) return "There isn't enough free reading left today for those files. Send fewer pages, try again tomorrow, or use your own Claude key.";
+  if (status === 402) return "Free reads are used up for now. Try again tomorrow, or use your own Claude key.";
   if (status === 401 || status === 403) return "Free reading isn't working right now. You can use your own Claude key.";
   if (status === 429 || status >= 500 || (error instanceof Error && error.name === "TimeoutError")) return "The free reader is busy right now. Wait a minute and try again.";
   return "Something went wrong while reading those files. Try again, or send fewer of them.";

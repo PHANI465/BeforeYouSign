@@ -90,14 +90,17 @@ describe("free reading", () => {
     const { ask, sent } = pretendVercel();
     const error = await failure(readFree("t", files, money.hold, ask));
     expect(error).toBeInstanceOf(NothingLeft);
-    expect(explainFree(error)).toMatch(/used up for now/);
+    expect(explainFree(error)).toMatch(/isn't enough free reading left today/);
     expect(sent).toEqual([]);
     expect(money.total()).toBe(DAILY_LIMIT - LEAST_HOLD);
   });
 
   const pages = (count: number, letters: number): OpenedFile => ({ name: "a.pdf", type: "application/pdf", data: new Uint8Array(1), pages: Array(count).fill("x".repeat(letters)) });
-  test("the most pages a person can send fit in one read, and in one day's money", async () => {
-    const long = [pages(30, 2_000)];
+  test.each([
+    ["scans", 0],
+    ["pages full of text", 6_800],
+  ])("30 %s fit in one read, and in one day's money", async (_, letters) => {
+    const long = [pages(30, letters)];
     const money = wallet();
     await readFree("t", long, money.hold, pretendVercel({ input: mostTokens(long), output: 12_000 }).ask);
     expect(money.total()).toBeLessThan(DAILY_LIMIT);
@@ -105,7 +108,7 @@ describe("free reading", () => {
   });
   test("stops before paying for files that are too long", async () => {
     const money = wallet();
-    await expect(readFree("t", [pages(30, 3_000)], money.hold, pretendVercel().ask)).rejects.toThrow(/fewer pages/);
+    await expect(readFree("t", [pages(30, 10_000)], money.hold, pretendVercel().ask)).rejects.toThrow(/fewer pages/);
     expect(money.total()).toBe(0);
   });
 

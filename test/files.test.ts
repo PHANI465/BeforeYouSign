@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { beforeAll, describe, expect, test } from "vitest";
 import { checkFacts } from "../src/files/check.ts";
 import { AskedFacts, type Facts, ReadFacts } from "../src/files/facts.ts";
-import { FileProblem, MAX_FILES, type OpenedFile, openFile, openFiles } from "../src/files/open.ts";
+import { FileProblem, isPicture, MAX_FILES, type OpenedFile, openFile, openFiles, readAcross } from "../src/files/open.ts";
 import { explain, MODEL, readFiles } from "../src/files/read.ts";
 import { suggestLookup } from "../src/files/suggest.ts";
 
@@ -40,6 +40,28 @@ describe("opening files", () => {
     await expect(openFile(name, data)).rejects.toThrow(FileProblem);
     await expect(openFile(name, data)).rejects.toThrow(name);
   });
+  test("opens a PDF with stray bytes before it, and sends it without them", async () => {
+    const { data } = sample("troubled/sale-terms.pdf");
+    const opened = await openFile("a.pdf", new Uint8Array([...new TextEncoder().encode("\r\n<!-- saved -->\r\n"), ...data]));
+    expect(opened.pages[0]).toContain("AS IS");
+    expect(opened.data).toEqual(data);
+  });
+  test.each([
+    ["Notepad's Unicode", new Uint8Array([0xff, 0xfe, ...Buffer.from("Très propre, 88,000 miles", "utf16le")])],
+    ["an older Windows format", new Uint8Array(Buffer.from("Très propre, 88,000 miles", "latin1"))],
+    ["UTF-8 with a mark", new Uint8Array([0xef, 0xbb, 0xbf, ...Buffer.from("Très propre, 88,000 miles")])],
+  ])("reads a text file saved in %s", async (_, data) => {
+    expect((await openFile("a.txt", data)).pages).toEqual(["Très propre, 88,000 miles"]);
+  });
+  test.each([
+    ["a Word file", new Uint8Array([0x50, 0x4b, 3, 4, 0x14, 0, 6, 0])],
+    ["an iPhone photo", new Uint8Array([0, 0, 0, 0x18, ...Buffer.from("ftypheic"), 0, 0, 0, 0, 0xfe, 0x91])],
+  ])("says what to send instead of %s", async (_, data) => {
+    await expect(openFile("mine", data)).rejects.toThrow("mine is a kind of file this site can't read. Save it as a PDF or a JPG");
+  });
+  test("says when a PDF needs a password", async () => {
+    await expect(openFile("report.pdf", new Uint8Array(readFileSync("test/files/locked.pdf")))).rejects.toThrow(/locked with a password/);
+  });
   test("stops at the limits", async () => {
     await expect(openFiles([])).rejects.toThrow(/at least one/);
     await expect(openFiles(Array.from({ length: MAX_FILES + 1 }, () => text("a.txt", "a")))).rejects.toThrow(/at most/);
@@ -72,6 +94,25 @@ describe("checking quotes against the files", () => {
   test("says when only a person can check, because the file is a picture", () => {
     expect(reading(112410, "Odometer: 112,410 actual miles", 3).proof).toBe("picture");
     expect(reading(135000, "Odometer: 135,000 km", 4).proof).toBe("picture");
+  });
+  test("knows a scan by its look, even when a scanning app stamped words on it", async () => {
+    const scan = await openFile("scan.pdf", new Uint8Array(readFileSync("test/files/stamped-scan.pdf")));
+    expect(scan.pages[0]).toContain("Scanned with");
+    expect(isPicture(scan, 0)).toBe(true);
+    expect(files.map((file) => isPicture(file, 0))).toEqual([false, false, true, true]);
+    const fact = { date: "2024-05-17", reading: 135000, unit: "km" as const, file: 1, page: 1, quote: "Odometer: 135,000 km" };
+    expect(checkFacts({ ...nothing, mileage: [fact] }, [scan]).mileage[0]!.proof).toBe("picture");
+  });
+  test("finds a table row whose cells wrap, copied cell by cell or straight across", async () => {
+    const report = [await openFile("long-report.pdf", sample("long/long-report.pdf").data)];
+    const proof = (quote: string) => checkFacts({ ...nothing, mileage: [{ date: "2013-06-20", reading: 2920, unit: "miles", file: 1, page: 2, quote }] }, report).mileage[0]!.proof;
+    expect(proof("06/20/2013 2,920 Miami Valley Example Service, Dayton, Ohio. 937-555-0101 Oil and filter change.")).toBe("found");
+    expect(proof("06/20/2013 2,920 Miami Valley Example Service, Dayton, Oil and filter change. Coolant level")).toBe("found");
+    expect(proof("03/18/2013 2,920 Miami Valley Example Service, Dayton, Oil and filter change.")).toBe("missing");
+  });
+  test("reads across a line whose words sit at slightly different heights", () => {
+    const piece = (str: string, x: number, y: number) => ({ str, x, y, height: 10 });
+    expect(readAcross([piece("miles", 60, 701), piece("Next line", 10, 686), piece("41,880", 10, 700), piece(" ", 40, 700)])).toBe("41,880 miles\nNext line");
   });
   test("lists every file, even one the AI skipped", () => {
     const listed = checkFacts({ ...nothing, files: [{ file: 1, kind: "history report", problem: "" }] }, files).files;

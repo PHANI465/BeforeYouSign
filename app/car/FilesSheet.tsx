@@ -18,7 +18,11 @@ async function shrink(file: File): Promise<File> {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(picture.width * scale);
   canvas.height = Math.round(picture.height * scale);
-  canvas.getContext("2d")!.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  const pen = canvas.getContext("2d")!;
+  // A JPG can't be see-through, and without this a see-through screenshot would turn black.
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
   const smaller = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
   return smaller ? new File([smaller], file.name, { type: "image/jpeg" }) : file;
 }
