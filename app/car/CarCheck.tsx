@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { carRecalls, headline, yearComparison } from "../../src/car/advice.ts";
 import { PART_NAMES, type PartReport } from "../../src/car/complaints.ts";
 import type { Rating, Recall } from "../../src/car/nhtsa.ts";
@@ -30,6 +30,15 @@ export function CarCheck() {
   const [loading, setLoading] = useState(false);
   const [facts, setFacts] = useState<CheckedFacts | null>(null);
   const latest = useRef(0);
+  const top = useRef<HTMLHeadingElement>(null);
+  const justAnswered = useRef(false);
+
+  // The answer is above the forms, so on a phone it would arrive out of sight. This does nothing when it can be seen.
+  useEffect(() => {
+    if (!justAnswered.current || loading) return;
+    justAnswered.current = false;
+    top.current?.scrollIntoView({ block: "nearest" });
+  }, [facts, report, loading]);
 
   async function look(vinText: string, milesText: string) {
     const request = ++latest.current;
@@ -53,12 +62,14 @@ export function CarCheck() {
     }
     if (request !== latest.current) return;
     setLoading(false);
-    if (result.ok) setReport(result.report);
-    else setProblem(result.problem);
+    if (!result.ok) return setProblem(result.problem);
+    justAnswered.current = true;
+    setReport(result.report);
   }
 
   function filesRead(read: CheckedFacts | null) {
     setFacts(read);
+    if (read) justAnswered.current = true;
     // The files often carry the VIN, so the person doesn't have to type it. What they did type stays.
     const found = read && vin.trim() === "" ? suggestLookup(read) : null;
     if (!found) return;
@@ -79,13 +90,18 @@ export function CarCheck() {
   return (
     <>
       <div className="desk">
-        <h1>{report ? nameOf(report) : facts ? "What the files say" : "What should you ask about this car?"}</h1>
+        <h1 ref={top}>{report ? nameOf(report) : facts ? "What the files say" : "What should you ask about this car?"}</h1>
         <div className="answer" aria-live="polite">
           <p className="answer-main">{loading ? "Looking it up…" : verdict ? `${verdict.label}.` : report ? headline(report) : "Enter its VIN to find out."}</p>
           {verdict && facts && (
             <p>
               {scoreLine(verdict)} {report ? headline(report) : foundIn(facts)}
             </p>
+          )}
+          {!loading && (facts || report) && (
+            <a className="see-details" href="#details">
+              See the details
+            </a>
           )}
           {!report && !loading && !facts && (
             <p>The VIN is on the title, the insurance card, and a plate you can read through the driver's side of the windshield.</p>
@@ -159,7 +175,7 @@ export function CarCheck() {
         <p className="privacy">The VIN is sent to NHTSA, the US road safety agency, to look the car up. This site doesn't save it.</p>
       </div>
       {(report || facts) && (
-        <div className="details">
+        <div className="details" id="details">
           {verdict && facts && <Score verdict={verdict} files={facts.files} />}
           {!loading && <Questions report={report} verdict={verdict} facts={facts} />}
           {facts && <FileFacts facts={facts} />}
