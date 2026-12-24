@@ -5,7 +5,7 @@ export const EXAMPLES: { label: string; offers: Offer[] }[] = [
     label: "0% or $4,000 off a car",
     offers: [
       { name: "0% dealer loan", kind: "loan", values: { price: 25000, taxAndFees: 0, dueToday: 0, rate: 0, months: 60 } },
-      { name: "$4,000 off, bank loan", kind: "loan", values: { price: 25000, discount: 4000, taxAndFees: 0, dueToday: 0, rate: 6.5, months: 60 } },
+      { name: "$4,000 rebate loan", kind: "loan", values: { price: 25000, discount: 4000, taxAndFees: 0, dueToday: 0, rate: 6.5, months: 60 } },
     ],
   },
   {

@@ -37,7 +37,7 @@ export type Result = { ok: true; cost: Cost; ask: string[] } | { ok: false; miss
 export const money = (dollars: number) =>
   dollars.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: Number.isInteger(dollars) ? 0 : 2 });
 export const percent = (value: number) =>
-  `${value.toLocaleString("en-US", { maximumFractionDigits: value >= 100 ? 0 : value >= 20 ? 1 : 2 })}%`;
+  `${value.toLocaleString("en-US", { maximumFractionDigits: value >= 100 ? 0 : 2 })}%`;
 
 const level = (amount: number, count: number): Payment[] => Array.from({ length: count }, (_, i) => ({ period: i + 1, amount }));
 
