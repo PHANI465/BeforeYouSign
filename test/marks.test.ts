@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { checkFacts } from "../src/files/check.ts";
-import { brandOf, factsFrom, isSure, type Mark, readDate, readNumber, saysUrgent } from "../src/files/marks.ts";
+import { brandOf, factsFrom, isSure, type Mark, passedOver, readDate, readNumber, saysUrgent } from "../src/files/marks.ts";
 import type { OpenedFile } from "../src/files/open.ts";
 
 const page = (text: string, words: [string, string][], kind = "history report") => {
@@ -141,5 +141,18 @@ describe("how sure the model has to be", () => {
     expect(sure("titles:junk", "Certificate issued", 0.3)).toBe(false);
     expect(sure("titles:junk", "Non-repairable certificate issued", 0.1)).toBe(false);
     expect(sure("titles:clean", "Salvage: none", 0.6)).toBe(false);
+  });
+});
+
+describe("lines that seem to say the title is bad", () => {
+  test.each(["This truck has a rebuilt title, passed inspection in May.", "Certificate of Destruction issued 10/02/2017", "Title says Export Only. Sold to dealer in Laredo.", "car got totaled last year, been repaired since", "Odometer rollback reported by the state on 2/2/2019", "Branded title, that's why it's cheap", "Mileage: TMU"])("points a person at: %s", (line) => {
+    expect(passedOver(`2015 Civic\n${line}\nCall me`, [])).toEqual([line]);
+  });
+  test.each(["Clean title in hand", "No salvage or flood history found", "Never been in a flood, never totaled", "Salvage: No. Rebuilt title: No", "[ ] Not actual mileage", "Rebuilt the transmission at 120,000 miles", "Total loss of coolant found", "A branded title can lower the value of a vehicle.", "Total loss: the insurer decided repairs cost too much.", "Replaced flood light and title frame", "Title fee 33.00 Lemon Law fee 6.00"])("leaves alone: %s", (line) => {
+    expect(passedOver(line, [])).toEqual([]);
+  });
+  test("says nothing about a line the model already explained", () => {
+    const text = "Salvage title issued\nRebuilt title issued";
+    expect(passedOver(text, [{ label: "titles:salvage", start: 0, end: 13 }])).toEqual(["Rebuilt title issued"]);
   });
 });

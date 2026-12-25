@@ -664,9 +664,65 @@ a.secondary {
   margin-top: 1rem;
 }
 
-.free-note {
-  margin-top: 0.9rem;
-  font-weight: 600;
+.readers {
+  min-width: 0;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.readers legend {
+  padding: 0;
+  font: 700 1.125rem/1.3 var(--display);
+}
+
+.readers label {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: -1px;
+  padding: 0.7rem 0;
+  border: solid var(--rule);
+  border-width: 1px 0;
+}
+
+.readers p {
+  margin-bottom: 0.6rem;
+}
+
+.readers input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.15rem;
+  accent-color: var(--pen);
+}
+
+.readers strong {
+  color: var(--pen);
+}
+
+.readers .hint {
+  display: block;
+}
+
+.difference {
+  max-width: 46rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.difference dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.6rem 1.5rem;
+}
+
+.difference dt {
+  font-weight: 700;
+}
+
+.difference dd {
+  margin: 0;
 }
 
 .files-hint {
@@ -802,22 +858,28 @@ strong.doubt {
   list-style: none;
 }
 
-.options a {
+.options a,
+.options button {
   display: block;
+  width: 100%;
   min-height: 3.5rem;
   padding: 0.85rem 1.1rem;
+  border: 0;
   border-left: 0.5rem solid var(--gold-copy);
   background: #fff;
   color: var(--ink);
   font-size: 1.1875rem;
   font-weight: 700;
   line-height: 1.3;
+  text-align: left;
   text-decoration: none;
   box-shadow: 0 2px 0 rgb(0 0 0 / 0.18);
 }
 
 .options a:hover,
-.options a[aria-current] {
+.options button:hover,
+.options a[aria-current],
+.options button[aria-pressed="true"] {
   background: var(--canary-copy);
 }
 
@@ -830,6 +892,10 @@ strong.doubt {
 
 .options.ways {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+}
+
+.options.ways button {
+  height: 100%;
 }
 
 .options.ways a {

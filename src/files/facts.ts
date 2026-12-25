@@ -43,4 +43,6 @@ export type Proof = "found" | "missing" | "picture";
 export type Checked<T> = T & { proof: Proof };
 export type CheckedFacts = { [Key in Exclude<keyof Facts, "files">]: Checked<Facts[Key][number]>[] } & {
   files: { file: number; name: string; kind: Facts["files"][number]["kind"]; problem: string }[];
+  /** Lines that seem to say the title is bad, which our own reader found nothing in. */
+  passedOver?: Checked<{ file: number; page: number; quote: string }>[];
 };

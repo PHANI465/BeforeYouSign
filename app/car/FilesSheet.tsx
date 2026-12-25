@@ -2,7 +2,7 @@
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { FreeReading } from "../../src/files/budget.ts";
-import type { CheckedFacts } from "../../src/files/facts.ts";
+import { READER_NAMES, type ReaderId, type Reading } from "../../src/files/differ.ts";
 import { MAX_BYTES, MAX_FILES } from "../../src/files/open.ts";
 import type { FilesAnswer } from "../api/files/route.ts";
 
@@ -50,13 +50,33 @@ async function readWithOwnKey(files: File[], apiKey: string): Promise<FilesAnswe
   }
 }
 
-export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) => void }) {
+/** Who can read the files, with what it means for the person. `where` says where their files go. */
+const READERS: { id: ReaderId; note: string; where: string }[] = [
+  {
+    id: "free",
+    note: "Free, up to a daily limit. Reads photos and scans too.",
+    where: "Files are sent through Vercel, which runs this site, to GPT-5.2, an AI made by OpenAI. This site and Vercel don't save them. OpenAI normally deletes them within 30 days.",
+  },
+  {
+    id: "ours",
+    note: "Free, with no limit. Works on your own device, but can't read photos or scans, and can miss more. Downloads about 40 MB the first time.",
+    where: "Our own reader works on this device, so your files don't leave it.",
+  },
+  {
+    id: "own",
+    note: "Needs your own API key, and Anthropic charges you for it. Reads photos and scans too.",
+    where: "Files are sent to Claude, an AI made by Anthropic. This site doesn't save them. Anthropic normally deletes them within 30 days.",
+  },
+];
+
+export function FilesSheet({ onRead }: { onRead: (readings: Reading[]) => void }) {
   const [files, setFiles] = useState<File[]>([]);
   const [free, setFree] = useState<FreeReading | null>(null);
-  const [ownKey, setOwnKey] = useState(false);
+  const [chosen, setChosen] = useState<ReaderId[] | null>(null);
   const [key, setKey] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
   const [reading, setReading] = useState(false);
+  const [step, setStep] = useState("");
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -65,29 +85,39 @@ export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) =>
       .then((answer: { free: FreeReading }) => setFree(answer.free))
       .catch(() => setFree("off"));
   }, []);
-  const useOwnKey = ownKey || free === "off" || free === "used up";
+  const freeGone = free === "off" || free === "used up";
+  const picked = (chosen ?? [freeGone ? "ours" : "free"]).filter((id) => id !== "free" || !freeGone);
 
   function add(chosen: Iterable<File>) {
     const all = [...files, ...chosen].filter((file, i, list) => list.findIndex((other) => other.name === file.name && other.size === file.size) === i);
-    setProblem(all.length > MAX_FILES ? `Only the first ${MAX_FILES} files were kept.` : null);
+    setProblems(all.length > MAX_FILES ? [`Only the first ${MAX_FILES} files were kept.`] : []);
     setFiles(all.slice(0, MAX_FILES));
   }
 
   async function read(event: FormEvent) {
     event.preventDefault();
-    if (files.length === 0) return setProblem("Choose at least one file.");
-    if (useOwnKey && key.trim() === "") return setProblem("Enter your Claude key first.");
-    setProblem(null);
+    if (files.length === 0) return setProblems(["Choose at least one file."]);
+    if (picked.length === 0) return setProblems(["Choose who should read them."]);
+    if (picked.includes("own") && key.trim() === "") return setProblems(["Enter your Claude key first."]);
+    setProblems([]);
+    setStep("");
     setReading(true);
-    onRead(null);
+    onRead([]);
     const ready = await Promise.all(files.map(shrink));
-    const answer: FilesAnswer =
-      ready.reduce((sum, { size }) => sum + size, 0) > MAX_BYTES
-        ? { ok: false, problem: "Those files are too big together. Send 4 MB at most." }
-        : await (useOwnKey ? readWithOwnKey(ready, key.trim()) : readFree(ready));
+    if (ready.reduce((sum, { size }) => sum + size, 0) > MAX_BYTES) {
+      setReading(false);
+      return setProblems(["Those files are too big together. Send 4 MB at most."]);
+    }
+    const read: Record<ReaderId, () => Promise<FilesAnswer>> = {
+      free: () => readFree(ready),
+      own: () => readWithOwnKey(ready, key.trim()),
+      ours: async () => (await import("./onDevice.ts")).readOnDevice(ready, setStep),
+    };
+    // The ones that read photos come first, since theirs is the fuller answer.
+    const answers = await Promise.all((["free", "own", "ours"] as const).filter((id) => picked.includes(id)).map(async (reader) => ({ reader, answer: await read[reader]() })));
     setReading(false);
-    if (answer.ok) onRead(answer.facts);
-    else setProblem(answer.problem);
+    setProblems(answers.flatMap(({ reader, answer }) => (answer.ok ? [] : [answers.length > 1 ? `${READER_NAMES[reader]}: ${answer.problem}` : answer.problem])));
+    onRead(answers.flatMap(({ reader, answer }) => (answer.ok ? [{ reader, facts: answer.facts }] : [])));
   }
 
   return (
@@ -127,8 +157,30 @@ export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) =>
           event.target.value = "";
         }}
       />
-      {free === "used up" && <p className="free-note">Free reads are used up for now. Try again tomorrow, or use your own Claude key.</p>}
-      {files.length > 0 && useOwnKey && (
+      {files.length > 0 && (
+        <fieldset className="readers" disabled={reading}>
+          <legend>Who should read them?</legend>
+          <p>Choose more than one to compare their answers.</p>
+          {READERS.map(({ id, note }) => {
+            const gone = id === "free" && freeGone;
+            return (
+              <label key={id}>
+                <input
+                  type="checkbox"
+                  checked={picked.includes(id)}
+                  disabled={gone}
+                  onChange={(event) => setChosen(event.target.checked ? [...picked, id] : picked.filter((other) => other !== id))}
+                />
+                <span>
+                  <strong>{READER_NAMES[id]}</strong>
+                  <span className="hint">{gone ? (free === "used up" ? "Used up for today. It's back tomorrow." : "Not available right now.") : note}</span>
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+      {files.length > 0 && picked.includes("own") && (
         <div className="boxes key-boxes">
           <div className="box wide">
             <label htmlFor="claude-key">Your Claude API key</label>
@@ -152,24 +204,22 @@ export function FilesSheet({ onRead }: { onRead: (facts: CheckedFacts | null) =>
           </button>
         )}
       </div>
-      {files.length > 0 && free === "ready" && (
-        <button type="button" className="remove" onClick={() => setOwnKey(!ownKey)}>
-          {ownKey ? "Use a free read instead" : "Use my own Claude key instead"}
-        </button>
-      )}
 
-      {problem && (
-        <p className="flag flag-stop" role="alert">
+      {problems.map((problem) => (
+        <p className="flag flag-stop" role="alert" key={problem}>
           {problem}
         </p>
-      )}
+      ))}
       <p className="hint files-hint" aria-live="polite">
         {reading
-          ? "This can take a couple of minutes. Keep this page open."
-          : useOwnKey
-            ? "Files are sent to Claude, an AI made by Anthropic, to be read. This site doesn't save them. Anthropic normally deletes them within 30 days."
-            : "Files are sent through Vercel, which runs this site, to GPT-5.2, an AI made by OpenAI, to be read. This site and Vercel don't save them. OpenAI normally deletes them within 30 days."}
+          ? `${picked.every((id) => id === "ours") ? "" : "This can take a couple of minutes. "}Keep this page open.`
+          : READERS.filter(({ id }) => picked.includes(id)).map(({ where }) => where).join(" ")}
       </p>
+      {reading && step && (
+        <p className="hint">
+          {READER_NAMES.ours}: {step}.
+        </p>
+      )}
     </form>
   );
 }

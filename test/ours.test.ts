@@ -61,3 +61,10 @@ test("it says how far along it is", async () => {
   await readWithOurs(pretend(knows), [file("a.pdf", ["one", "two"])], (done, of) => steps.push(`${done}/${of}`));
   expect(steps).toEqual(["1/2", "2/2"]);
 });
+
+test("a bad title the model passed over is still pointed out", async () => {
+  const facts = await readWithOurs(pretend(knows), [file("ad.txt", ["41,200 miles", "Runs great\nHas a salvage title"])]);
+  expect(facts.titles).toEqual([]);
+  expect(facts.passedOver).toEqual([{ file: 1, page: 2, quote: "Has a salvage title", proof: "found" }]);
+  expect(await readWithOurs(pretend(knows), [file("ad.txt", ["41,200 miles"])])).not.toHaveProperty("passedOver");
+});

@@ -79,6 +79,34 @@ export function isSure({ label, sure }: { label: string; sure: number }, words: 
   return sure >= NAMED_FLOOR && label.startsWith("titles:") && !/:(?:clean|lien)$/.test(label) && brandsIn(words.replace(/\s+/g, " ")).length > 0;
 }
 
+const BAD = String.raw`(?:salvaged?|rebuilt|reconstructed|junk(?:ed)?|non-? ?repairable|flood(?:ed)?(?! ?light)|water[- ]damaged?|lemon|taxi|theft recovery|recovered theft|bonded|export[- ]only|parts[- ]only|scrap(?:ped)?|branded)`;
+/** Ways to say that a car has a bad title, in any sentence. */
+const SAYS_BAD = [
+  new RegExp(String.raw`\b${BAD}\b[^.;|\n]{0,12}\b(?:title|brand|certificate)\b`, "i"),
+  new RegExp(String.raw`\b(?:title|brand(?:ed)?|certificate)\b[^.;|\n]{0,25}\b${BAD}\b`, "i"),
+  /\btotal(?:l?ed (?:it|in|by|after|and|out|vehicle|car)| loss\b(?! of))|\b(?:was|been|got|is|declared|reported) (?:a )?(?:total(?:l?ed| loss)|salvaged?|junked|flooded|scrapped)\b/i,
+  /\bcertificate of destruction|\bowner[- ]retained|\blemon law(?! fee)|\b(?:manufacturer|factory|dealer) ?buy-? ?back|\bbought back by (?:the )?(?:manufacturer|maker|factory)/i,
+  /\bnot (?:the )?actual (?:mileage|miles)|\b(?:mileage|odometer)[^.;|\n]{0,12}\bnot actual|\bexceeds (?:the |its )?mechanical limits|\bin excess of (?:the |its )?mechanical limits|\btrue mileage unknown|\bTMU\b/i,
+  /\bodometer\b[^.;|\n]{0,20}\b(?:roll(?:ed)?[- ]?back|tamper\w*|altered|discrepancy)/i,
+];
+/** The same words, but to say that it doesn't, to explain them, or on a box to tick. */
+const SAYS_NOT =
+  /\b(?:no|none|never|without|free of|clear of|if|whether|when|may (?:be|have|not|lower|affect)|might|could|should|must|means?|include[sd]?|definitions?|glossary|warning|unless|check(?:ed)?|buyers|dealers|we buy|does|did)\b|\b(?:not|isn't|wasn't|hasn't) (?:a |an |been |have |reported |branded |considered |any )*(?:salvage|rebuilt|junk|flood|lemon|total|brand|non)|\b0 total|\ban? \w+ (?:title|vehicle|car|brand) (?:can|stays|is)\b|^\W*(?:total loss|salvage|rebuilt|junk|flood|lemon|branded)[\w ]*: (?:the|an?)\b|[\[(] ?[\])]|\?/i;
+
+/** Lines that seem to say the car has a bad title, where the model found nothing. A person should read them, but they aren't facts. */
+export function passedOver(text: string, marks: Mark[]): string[] {
+  // A total loss can also be listed with the accidents.
+  const told = marks.filter(({ label }) => /^(?:titles|accidents):/.test(label));
+  const lines: string[] = [];
+  let start = 0;
+  for (const line of text.split("\n")) {
+    const end = start + line.length;
+    if (line.length <= 400 && SAYS_BAD.some((words) => words.test(line)) && !SAYS_NOT.test(line) && !told.some((mark) => mark.start < end && start < mark.end)) lines.push(line.replace(/\s+/g, " ").trim());
+    start = end + 1;
+  }
+  return [...new Set(lines)];
+}
+
 /** What a brand on a title is. If the words name one, they decide. If they don't, or name the model's choice too, it's up to the model. */
 export function brandOf(words: string, choice: TitleKind): TitleKind {
   // "Salvage: none" names a brand to say there isn't one.

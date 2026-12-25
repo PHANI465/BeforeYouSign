@@ -1,8 +1,8 @@
 import { checkFacts } from "./check.ts";
 import type { CheckedFacts } from "./facts.ts";
-import { factsFrom, isSure, type MarkedPage } from "./marks.ts";
+import { factsFrom, isSure, type MarkedPage, passedOver } from "./marks.ts";
 import { FileProblem, isPicture, type OpenedFile } from "./open.ts";
-import { chancesOf, joinPieces, type Labels, parts, placesOf, sortLabels } from "./pieces.ts";
+import { chancesOf, joinPieces, type Labels, parts, placesOf, sortLabels, sureCore } from "./pieces.ts";
 
 /** Our own model, ready to read. It runs on the person's own device, so nothing in their files is sent anywhere. */
 export interface Reader {
@@ -76,8 +76,9 @@ export async function markPage({ labels, floor, longest, cut, score }: Reader, p
       kind = first.reduce((best, one) => (one.score > best.score ? one : best)).name.slice("kind:".length);
     }
     const chances = ids.map((_, at) => chancesOf(scores.subarray(at * each, (at + 1) * each)));
-    for (const { label, start, end, sure } of joinPieces(part, placesOf(part, tokens), chances, labels)) {
-      if (isSure({ label, sure }, part.slice(start, end), floor)) marks.push({ label, start: start + from, end: end + from });
+    for (const mark of joinPieces(part, placesOf(part, tokens), chances, labels)) {
+      const kept = isSure(mark, part.slice(mark.start, mark.end), floor) ? mark : sureCore(mark, floor);
+      if (kept) marks.push({ label: kept.label, start: kept.start + from, end: kept.end + from });
     }
     from += part.length;
   }
@@ -99,5 +100,6 @@ export async function readWithOurs(reader: Reader, files: OpenedFile[], onPage?:
     const skipped = files[at]!.pages.flatMap((_, page) => (isPicture(files[at]!, page) ? [page + 1] : []));
     if (!said.problem && skipped.length > 0) said.problem = `${skipped.length === 1 ? `Page ${skipped[0]} is a picture` : `Pages ${skipped.join(", ")} are pictures`}. Our own reader can only read pages that hold text.`;
   });
-  return checkFacts(facts, files);
+  const lines = marked.flatMap(({ file, page, text, marks }) => passedOver(text, marks).map((quote) => ({ file, page, quote, proof: "found" as const })));
+  return { ...checkFacts(facts, files), ...(lines.length > 0 && { passedOver: lines }) };
 }

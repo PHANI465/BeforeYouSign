@@ -9,11 +9,13 @@ import { plainBody, plainDrive, plainPart } from "../../src/car/parts.ts";
 import type { CarReport, Lookup } from "../../src/car/report.ts";
 import { checkVin } from "../../src/car/vin.ts";
 import type { CheckedFacts } from "../../src/files/facts.ts";
+import { differences, type ReaderId, type Reading } from "../../src/files/differ.ts";
 import { judge } from "../../src/files/judge.ts";
 import { suggestLookup } from "../../src/files/suggest.ts";
 import { readNumber } from "../../src/offers/form.ts";
 import { Steps, useHash } from "../Start.tsx";
 import { Plain, Word } from "../Word.tsx";
+import { Answers, Differences } from "./Answers.tsx";
 import { countFacts, FileFacts } from "./FileFacts.tsx";
 import { FilesSheet } from "./FilesSheet.tsx";
 import { PickCar } from "./PickCar.tsx";
@@ -42,7 +44,11 @@ export function CarCheck() {
   const [problem, setProblem] = useState<string | null>(null);
   const [report, setReport] = useState<CarReport | null>(null);
   const [loading, setLoading] = useState(false);
-  const [facts, setFacts] = useState<CheckedFacts | null>(null);
+  const [readings, setReadings] = useState<Reading[]>([]);
+  const [shown, setShown] = useState<ReaderId>("free");
+  const reading = readings.find(({ reader }) => reader === shown) ?? readings[0];
+  const facts = reading?.facts ?? null;
+  const unread = facts?.files.filter(({ problem }) => problem).map(({ name }) => name) ?? [];
   const latest = useRef(0);
   const top = useRef<HTMLHeadingElement>(null);
   const justAnswered = useRef(false);
@@ -54,7 +60,7 @@ export function CarCheck() {
     // Folds the form away, so what to do next comes right after the answer. The back button brings it back.
     if (location.hash.length > 1) location.hash = "answer";
     top.current?.scrollIntoView({ block: "nearest" });
-  }, [facts, report, loading]);
+  }, [readings, report, loading]);
 
   async function look(vinText: string, milesText: string) {
     const distance = readNumber(milesText.replace(/\s*(mi|miles)$/i, ""));
@@ -88,11 +94,14 @@ export function CarCheck() {
     setReport(result.report);
   }
 
-  function filesRead(read: CheckedFacts | null) {
-    setFacts(read);
-    if (read) justAnswered.current = true;
+  function filesRead(read: Reading[]) {
+    setReadings(read);
+    if (read[0]) {
+      setShown(read[0].reader);
+      justAnswered.current = true;
+    }
     // The files often carry the VIN, so the person doesn't have to type it. What they did type stays.
-    const found = read && vin.trim() === "" ? suggestLookup(read) : null;
+    const found = vin.trim() === "" ? read.map((one) => suggestLookup(one.facts)).find(Boolean) : null;
     if (!found) return;
     const distance = miles.trim() !== "" ? miles : (found.miles?.toLocaleString("en-US") ?? "");
     setVin(found.vin);
@@ -107,6 +116,8 @@ export function CarCheck() {
 
   // Facts and the car they describe are judged together, once the lookup has finished.
   const verdict = facts && !loading ? judge(facts, report) : null;
+  const several = readings.length > 1 && !loading;
+  const differ = differences(readings);
   const answered = loading || report !== null || facts !== null;
   // Once there's an answer, what to do next matters more than the ways to look up another car.
   const choosing = !answered || way !== null || hash === "ways";
@@ -122,12 +133,29 @@ export function CarCheck() {
               {scoreLine(verdict)} {report ? headline(report) : foundIn(facts)}
             </p>
           )}
+          {/* The page that wasn't read could be the one that matters, so this can't wait until further down. */}
+          {!loading && unread.length > 0 && (
+            <p>
+              <strong className="flag flag-urgent">Not everything was read.</strong> This answer leaves out some or all of {new Intl.ListFormat("en-US").format(unread)}.
+              {reading!.reader === "ours" && " Our own reader can't read photos or scans, so add another reader for those."}
+            </p>
+          )}
+          {several && (
+            <p>
+              {differ.differences.length === 0
+                ? `The readers agree on everything ${differ.unseen > 0 ? "they could all read" : "that can change this answer"}.`
+                : `The readers disagree about ${differ.differences.length === 1 ? "one thing" : `${differ.differences.length} things`}.`} Tap a reader to
+              see its answer.
+            </p>
+          )}
           {!loading && (facts || report) && (
             <a className="see-details" href="#details">
               See what to do next
             </a>
           )}
         </div>
+
+        {several && <Answers answers={readings.map((one) => ({ reader: one.reader, verdict: judge(one.facts, report) }))} shown={shown} onShow={setShown} />}
 
         {report && (
           <p className="print-only">
@@ -217,7 +245,7 @@ export function CarCheck() {
               onClick={() => {
                 setVin(example.vin);
                 setMiles(example.miles);
-                setFacts(null);
+                setReadings([]);
                 void look(example.vin, example.miles);
               }}
             >
@@ -239,6 +267,11 @@ export function CarCheck() {
           )}
           {verdict && facts && <Score verdict={verdict} files={facts.files} />}
           <div className="folds">
+            {several && facts && (
+              <Fold title="Where the readers differ" gist={differ.differences.length === 0 ? (differ.unseen > 0 ? "They agree on what they could all read" : "They agree") : `${differ.differences.length} ${differ.differences.length === 1 ? "thing" : "things"} to look at yourself`} open={differ.differences.length > 0}>
+                <Differences {...differ} files={facts.files} />
+              </Fold>
+            )}
             {!loading && (
               <Fold title="Everything to ask before you buy" gist="Questions for the seller and a mechanic, to print or save">
                 <Questions report={report} verdict={verdict} facts={facts} />

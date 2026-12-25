@@ -1,6 +1,6 @@
 # Training data for the site's own model
 
-The site can have an AI read a seller's papers. This folder is for teaching a small model to do the same job, so it can run without a paid service. It isn't on the site yet.
+The site can have an AI read a seller's papers. This folder is how a small model was taught to do the same job, so it can run without a paid service. It's on the site as "our own reader", and it runs on the visitor's device.
 
 The model will mark words in a document, such as "this is a mileage reading" or "this says salvage". It can only point at words that are there, so it can't make up a fact.
 
@@ -62,6 +62,26 @@ The titles that `taught` and `final` missed were nearly all two official phrases
 
 1. **The site has a rule for them.** The Texas motor vehicle department publishes the [names of brands](https://www.txdmv.gov/sites/default/files/body-files/NMVTIS_Guide.pdf) used in the national title records. When the words a model marked name one of those, the words decide what it is (`brandOf` in `src/files/marks.ts`). The scores above include that rule. It was written after seeing these mistakes, so the title scores are a little better than a fresh test would give.
 2. **The model for the site learns every word there is.** Holding back words such as "thermostat" and "wheel bearing" is the only way to see how a model copes with new ones, but the one people use should know them. So `site` is trained like `final`, plus the test's own wordings and layouts, the official brand names, and about 540 more part names (`parts_site.txt`). The test can't say anything new about it. The fair guess for words it hasn't met is the `final` column.
+
+The site also has a safety net, since a small model will always miss some. If a line says something like "rebuilt title, drives great" and the model found no title or accident in it, the page shows that line and asks the person to read it (`passedOver` in `src/files/marks.ts`). `final` missed 183 bad titles on the test papers, and the net pointed at every one, though it was written knowing which words those were. On 20 new lines written afterwards, it caught all 10 bad titles and pointed at 2 of the 10 harmless ones. Because it can point at a line that means nothing, it never changes the score.
+
+## The one on the site
+
+`site` finished on 2026-12-25. Compared with `final`:
+
+| | Final | Site |
+| --- | --- | --- |
+| Official title names in made-up titles and histories, missed or misnamed | 25 of 220 | 1 of 220* |
+| Real complaints from 2026, right part of the car | 91.5% | 91.6% |
+| Real bulletins from 2026 | 76.9% | 77.4% |
+| Real recalls from 2026 | 92.4% | 92.8% |
+| Bad titles in 40 everyday lines, such as "This truck has a rebuilt title" | 12 | 10 |
+
+\* It was taught those names, so this shows that it learned them, not that it can guess new ones. Only the real texts and the everyday lines are new to both.
+
+The everyday lines show its weak spot: it reads forms well and loose sentences badly. With the safety net, the page tells the person about 36 of those 40 lines, and about 1 of 44 harmless ones. The net was adjusted on 30 of the 40.
+
+Trying it on the sample cars also turned up a flaw in the site. The model was certain of a crash but unsure whether its last sentence belonged to it, and the site dropped the whole crash. Now it keeps the part that's certain (`sureCore` in `src/files/pieces.ts`). On 351 of the test papers, read by `final`, that kept 8 more facts, and all 8 were right. The scores in the first table don't include it.
 
 ## Running it
 

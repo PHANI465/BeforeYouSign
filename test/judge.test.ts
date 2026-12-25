@@ -14,7 +14,7 @@ const OTHER = "1HGCR2F85DA000184";
 const nothing: Facts = { files: [], vins: [], mileage: [], titles: [], accidents: [], repairs: [], problems: [], warranty: [], claims: [], price: [], owners: [] };
 
 /** A car with nothing wrong and enough files to score. Tests change one thing at a time. */
-type Parts = { [Key in Exclude<keyof CheckedFacts, "files">]?: (Partial<CheckedFacts[Key][number]> & Record<string, unknown>)[] } & { kinds?: string[] };
+type Parts = { [Key in Exclude<keyof CheckedFacts, "files" | "passedOver">]?: (Partial<CheckedFacts[Key][number]> & Record<string, unknown>)[] } & { kinds?: string[] };
 function car({ kinds = ["history report", "inspection", "repair record", "listing", "title"], ...parts }: Parts = {}): CheckedFacts {
   const base: Parts = {
     vins: [{ vin: VIN }],
@@ -234,6 +234,11 @@ describe("VINs", () => {
     expect(verdict.findings[0]!.why).toContain(OTHER);
     expect(score({ vins: [] }, reportFor(OTHER)).score).toBe(100);
   });
+});
+
+test("words that may say the title is bad are something to ask about, and never cost points", () => {
+  const verdict = judge({ ...car(), passedOver: [{ file: 4, page: 1, quote: "rebuilt title, drives great", proof: "found" }] }, null, TODAY);
+  expect(verdict).toMatchObject({ label: "Ask about these first", score: 100, findings: [{ level: "ask", points: 0, sources: [{ quote: "rebuilt title, drives great" }], why: expect.stringContaining("“rebuilt title, drives great”") }] });
 });
 
 test("a fact whose words aren't in the file never counts", () => {
