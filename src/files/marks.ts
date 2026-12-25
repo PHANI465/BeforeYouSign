@@ -57,6 +57,26 @@ export function saysUrgent(words: string): boolean | null {
   return LATER.test(words) ? false : RIGHT_NOW.test(words) ? true : null;
 }
 
+type TitleKind = Facts["titles"][number]["kind"];
+/** The names that states and the national title records give to brands, from the Texas DMV's NMVTIS Guide (October 2023), and common ways to write them. */
+const BRANDS: [TitleKind, RegExp][] = [
+  ["rebuilt", /\b(?:rebuilt|reconstructed|restored|prior(?:ly)? (?:salvage|non-? ?repairable))/i],
+  ["junk", /\b(?:junk|non-? ?repairable|scrap|destroyed|destruction|dismantled|crushed|parts only|export only)/i],
+  ["flood", /\b(?:flood|salt ?water|water damage)/i],
+  ["salvage", /\b(?:salvage|total(?:l?ed| loss)|owner retained)/i],
+  ["lemon", /\b(?:lemon|buy-? ?back|warranty return|returned to (?:the )?(?:manufacturer|maker))/i],
+  ["odometer problem", /\bnot (?:the )?actual|\bexceeds (?:the )?mechanical|\b(?:odometer|mileage)\b.*\b(?:discrepancy|altered|tamper|rollback|rolled back|replaced|unknown|inconsistent)/i],
+  ["other", /\b(?:taxi|police|rental|fleet|gr[ae]y market|replica|theft|exported)\b/i],
+];
+
+/** What a brand on a title is. If the words name one, they decide. If they don't, or name the model's choice too, it's up to the model. */
+export function brandOf(words: string, choice: TitleKind): TitleKind {
+  // "Salvage: none" names a brand to say there isn't one.
+  if (choice === "clean" || choice === "lien") return choice;
+  const named = BRANDS.filter(([, name]) => name.test(words)).map(([kind]) => kind);
+  return named.includes(choice) ? choice : (named[0] ?? choice);
+}
+
 /** The line around some words, so a person can see where they came from. */
 function quoteOf(text: string, { start, end }: Mark): string {
   const from = text.lastIndexOf("\n", start - 1) + 1;
@@ -115,7 +135,7 @@ export function factsFrom(pages: MarkedPage[], files: Pick<OpenedFile, "name">[]
         const word = COUNTS.findIndex((count) => new RegExp(`\\b${count}\\b`, "i").test(says));
         const count = number ?? word;
         if (count >= 0) facts.owners.push({ count, ...source });
-      } else if (field === "titles") facts.titles.push({ kind, date: dated(mark), state: "", ...source });
+      } else if (field === "titles") facts.titles.push({ kind: brandOf(says, kind), date: dated(mark), state: "", ...source });
       else if (field === "accidents") facts.accidents.push({ severity: kind, date: dated(mark), what: says, ...source });
       else if (field === "repairs") facts.repairs.push({ part: kind, date: dated(mark), what: says, ...source });
       else if (field === "problems") facts.problems.push({ part: kind, urgent: saysUrgent(says) ?? when === "now", what: says, ...source });

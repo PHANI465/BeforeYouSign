@@ -29,11 +29,13 @@ function labelOf({ field, value }: Fact): string {
   return `${field}:${part ?? kind ?? severity ?? about}${urgent ? ":now" : ""}`;
 }
 
-function shown(paper: Paper, kind: string, marks: Mark[], urgent?: boolean[]) {
+function shown(paper: Paper, kind: string, marks: Mark[], right?: Fact[]) {
   const file = { name: "paper", type: "text/plain", data: new Uint8Array(), pages: [paper.text] } as unknown as OpenedFile;
   const facts = factsFrom([{ file: 1, page: 1, text: paper.text, kind, marks }], [file]);
   // The right answers are known, so no rule may change them.
-  urgent?.forEach((now, at) => (facts.problems[at]!.urgent = now));
+  const values = (field: string) => right?.filter((fact) => fact.field === field).map(({ value }) => value as never) ?? [];
+  values("problems").forEach(({ urgent }, at) => (facts.problems[at]!.urgent = urgent));
+  values("titles").forEach(({ kind }, at) => (facts.titles[at]!.kind = kind));
   const checked = checkFacts(facts, [file]);
   return Object.fromEntries(FIELDS.map((field) => [field, (checked[field] as { proof: string }[]).filter(({ proof }) => proof === "found").map(seen[field])]));
 }
@@ -45,8 +47,7 @@ for (const line of readFileSync(process.argv[2]!, "utf8").trim().split("\n")) {
   const paper: Paper = JSON.parse(line);
   // A photo's text is full of misread letters, so its right answers can't be read from it.
   if (paper.photo) continue;
-  const problems = paper.facts.filter(({ field }) => field === "problems").map(({ value }) => (value as { urgent: boolean }).urgent);
-  const want = shown(paper, paper.kind, paper.facts.map((fact) => ({ label: labelOf(fact), start: fact.start, end: fact.end })), problems);
+  const want = shown(paper, paper.kind, paper.facts.map((fact) => ({ label: labelOf(fact), start: fact.start, end: fact.end })), paper.facts);
   for (const [model, { kind, facts }] of Object.entries(paper.marks)) {
     const got = shown(paper, kind, facts.filter(([, , , sure]) => sure >= floor).map(([start, end, label]) => ({ label, start, end })));
     let perfect = true;

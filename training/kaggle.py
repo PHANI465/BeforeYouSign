@@ -27,7 +27,7 @@ RUNS = {
     "bigger": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py bigger", "gpu": True, "reads": ["collect", "test"]},
     "taught": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py taught", "gpu": True, "reads": ["collect", "test", "bigger"]},
     "final": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py final", "gpu": True, "reads": ["collect", "test", "bigger"]},
-    "marks": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "marks.py"], "command": "marks.py small bigger", "gpu": True, "reads": ["collect", "test", "small", "bigger"]},
+    "marks": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "marks.py"], "command": "marks.py small bigger taught final", "gpu": True, "reads": ["collect", "test", "small", "bigger", "taught", "final"]},
 }
 
 

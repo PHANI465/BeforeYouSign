@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { checkFacts } from "../src/files/check.ts";
-import { factsFrom, type Mark, readDate, readNumber, saysUrgent } from "../src/files/marks.ts";
+import { brandOf, factsFrom, type Mark, readDate, readNumber, saysUrgent } from "../src/files/marks.ts";
 import type { OpenedFile } from "../src/files/open.ts";
 
 const page = (text: string, words: [string, string][], kind = "history report") => {
@@ -103,4 +103,28 @@ test("marks on the made-up papers become the right facts, each found on its page
       expect(facts[field].every(({ proof }) => proof === "found")).toBe(true);
     }
   }
+});
+
+describe("what a brand on a title is", () => {
+  test("an official name decides, whatever the model chose", () => {
+    expect(brandOf("Non-repairable certificate issued", "odometer problem")).toBe("junk");
+    expect(brandOf("NONREPAIRABLE", "salvage")).toBe("junk");
+    expect(brandOf("EXPORT ONLY VEHICLE", "flood")).toBe("junk");
+    expect(brandOf("Prior non-repairable / repaired", "salvage")).toBe("rebuilt");
+    expect(brandOf("SALT WATER DAMAGE", "salvage")).toBe("flood");
+    expect(brandOf("Totaled", "other")).toBe("salvage");
+    expect(brandOf("Manufacturer buy back", "other")).toBe("lemon");
+    expect(brandOf("Mileage exceeds mechanical limits", "other")).toBe("odometer problem");
+    expect(brandOf("Odometer discrepancy", "other")).toBe("odometer problem");
+    expect(brandOf("Prior taxi", "salvage")).toBe("other");
+  });
+  test("the model decides when the words name its choice too, or name nothing", () => {
+    expect(brandOf("Salvage, now rebuilt", "salvage")).toBe("salvage");
+    expect(brandOf("Salvage, now rebuilt", "rebuilt")).toBe("rebuilt");
+    expect(brandOf("Insurance took ownership", "salvage")).toBe("salvage");
+  });
+  test("saying there's no brand isn't a brand", () => {
+    expect(brandOf("Salvage: none", "clean")).toBe("clean");
+    expect(brandOf("Lien, Salvage City Credit Union", "lien")).toBe("lien");
+  });
 });
