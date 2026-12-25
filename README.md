@@ -32,7 +32,7 @@ Every result links to NHTSA's own VIN lookup, which is the only place that shows
 
 ## Reading a seller's files
 
-An AI reads history reports, inspections, repair bills, titles, listings and photos, and lists the facts in them. It doesn't judge the car. You choose who reads, and you can choose more than one. Each reader's answer is shown on its own, with a list of where they differ.
+An AI reads history reports, inspections, repair bills, titles, listings and photos, and lists the facts in them. It doesn't judge the car. You choose who reads, and you can choose more than one. Each reader's answer is shown on its own, with a list of where they differ. For each difference, simple rules in `src/files/settle.ts` check which answer the file's own words back, and say so when they can't tell. No AI is used for that, and it never changes a score.
 
 | Reader | Cost | Where your files go | Photos and scans |
 | --- | --- | --- | --- |
