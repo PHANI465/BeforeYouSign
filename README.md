@@ -32,13 +32,20 @@ Every result links to NHTSA's own VIN lookup, which is the only place that shows
 
 ## Reading a seller's files
 
-An AI reads history reports, inspections, repair bills, titles, listings and photos, and lists the facts in them. It doesn't judge the car. Free reads use GPT-5.2, made by OpenAI. With your own key, the reader is Claude, made by Anthropic.
+An AI reads history reports, inspections, repair bills, titles, listings and photos, and lists the facts in them. It doesn't judge the car. You choose who reads, and you can choose more than one. Each reader's answer is shown on its own, with a list of where they differ.
+
+| Reader | Cost | Where your files go | Photos and scans |
+| --- | --- | --- | --- |
+| GPT-5.2, made by OpenAI | Free, up to a daily limit | To OpenAI, through Vercel | Yes |
+| Our own reader, a small model trained for this site | Free, no limit | Nowhere. It runs on your device. | No |
+| Claude, made by Anthropic | Your own API key | To Anthropic | Yes |
 
 - **Every fact shows its source.** The AI has to copy the words that support each fact. The site then looks for those words in the file and says so when they aren't there. Photos and scans have no text that can be trusted, so facts from them are marked for you to check.
 - **Files can't give orders.** The AI is told to treat a file as evidence, even if the seller hid instructions in it. `samples/tricky` has one that tries.
-- **Files aren't saved here.** Free reads go through Vercel, which says it deletes them as soon as they're answered, to OpenAI, which normally deletes them within 30 days. With your own key they go to Anthropic, which normally does the same.
+- **Our own reader can only point at words that are there,** so it can't make up a fact, but it can miss one or misname it. It's about 40 MB to download, once. [`training/`](training/README.md) says how it was made and how well it reads.
+- **Files aren't saved here.** GPT-5.2's reads go through Vercel, which says it deletes them as soon as they're answered, to OpenAI, which normally deletes them within 30 days. With your own key they go to Anthropic, which normally does the same.
 - **It reads PDFs, photos and text files.** Send up to 8 at a time, 30 pages and 4 MB in all. A PDF locked with a password, or a Word file, has to be saved as a new PDF first.
-- **Free reading stops at $0.50 a day.** The most a read could cost is set aside before it starts, so many people at once can't go over.
+- **GPT-5.2 stops at $0.50 a day.** The most a read could cost is set aside before it starts, so many people at once can't go over.
 - **You can use your own Claude key.** It goes from your browser to Anthropic and never reaches this site.
 
 ## How a car is scored
