@@ -1,10 +1,14 @@
 /** Everything here is in millionths of a dollar, so the shared counter only ever handles whole numbers. */
 export const DAILY_LIMIT = 500_000;
 
-/** GPT-5.2's price in dollars per million tokens, which is also millionths of a dollar per token. */
-const PRICE = { input: 1.75, output: 14 };
+/** Dollars per million tokens, which is also millionths of a dollar per token. */
+export interface Price {
+  input: number;
+  output: number;
+}
+const GPT_5_2: Price = { input: 1.75, output: 14 };
 
-export const costOfTokens = (input: number, output: number) => Math.ceil(input * PRICE.input + output * PRICE.output);
+export const costOfTokens = (input: number, output: number, price = GPT_5_2) => Math.ceil(input * price.input + output * price.output);
 
 /** A shared counter: adds to the day's total and returns the new total. */
 export interface Counter {

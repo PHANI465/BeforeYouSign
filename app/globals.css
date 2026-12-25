@@ -729,6 +729,17 @@ a.secondary {
   margin: 0.8rem 0 0;
 }
 
+.second {
+  max-width: 46rem;
+  margin: 0.9rem 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--rule);
+}
+
+.second .hint {
+  margin-top: 0.7rem;
+}
+
 .files-hint {
   margin-top: 0.9rem;
 }

@@ -57,7 +57,8 @@ export const RULES: { [Key in Compared]: Rule<CheckedFacts[Key][number]> } = {
   mileage: { about: "Mileage", same: (a, b) => Math.abs(inMiles(a) - inMiles(b)) <= 1, say: (item) => `${inMiles(item).toLocaleString("en-US")} miles${on(item.date)}` },
   problems: {
     about: "Needs work",
-    same: (a, b) => sameWords(a, b) || (a.file === b.file && a.part === b.part),
+    // Two problems with the same part, one urgent and one not, are more likely two problems than one that's read differently.
+    same: (a, b) => sameWords(a, b) || (a.file === b.file && a.part === b.part && a.urgent === b.urgent),
     say: ({ what, urgent }) => `${what.replace(/[.\s]+$/, "")}${urgent ? " (urgent)" : ""}`,
     agree: (a, b) => a.urgent === b.urgent,
   },

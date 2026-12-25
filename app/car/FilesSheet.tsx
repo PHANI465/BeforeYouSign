@@ -69,7 +69,7 @@ const READERS: { id: ReaderId; note: string; where: string }[] = [
   },
 ];
 
-export function FilesSheet({ onRead }: { onRead: (readings: Reading[]) => void }) {
+export function FilesSheet({ onRead }: { onRead: (readings: Reading[], files: File[]) => void }) {
   const [files, setFiles] = useState<File[]>([]);
   const [free, setFree] = useState<FreeReading | null>(null);
   const [chosen, setChosen] = useState<ReaderId[] | null>(null);
@@ -102,7 +102,7 @@ export function FilesSheet({ onRead }: { onRead: (readings: Reading[]) => void }
     setProblems([]);
     setStep("");
     setReading(true);
-    onRead([]);
+    onRead([], []);
     const ready = await Promise.all(files.map(shrink));
     if (ready.reduce((sum, { size }) => sum + size, 0) > MAX_BYTES) {
       setReading(false);
@@ -117,7 +117,7 @@ export function FilesSheet({ onRead }: { onRead: (readings: Reading[]) => void }
     const answers = await Promise.all((["free", "own", "ours"] as const).filter((id) => picked.includes(id)).map(async (reader) => ({ reader, answer: await read[reader]() })));
     setReading(false);
     setProblems(answers.flatMap(({ reader, answer }) => (answer.ok ? [] : [answers.length > 1 ? `${READER_NAMES[reader]}: ${answer.problem}` : answer.problem])));
-    onRead(answers.flatMap(({ reader, answer }) => (answer.ok ? [{ reader, facts: answer.facts }] : [])));
+    onRead(answers.flatMap(({ reader, answer }) => (answer.ok ? [{ reader, facts: answer.facts }] : [])), ready);
   }
 
   return (

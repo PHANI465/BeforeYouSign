@@ -16,6 +16,7 @@ import { readNumber } from "../../src/offers/form.ts";
 import { Steps, useHash } from "../Start.tsx";
 import { Plain, Word } from "../Word.tsx";
 import { Answers, Differences } from "./Answers.tsx";
+import type { Second } from "./askSecond.ts";
 import { countFacts, FileFacts } from "./FileFacts.tsx";
 import { FilesSheet } from "./FilesSheet.tsx";
 import { PickCar } from "./PickCar.tsx";
@@ -46,6 +47,8 @@ export function CarCheck() {
   const [loading, setLoading] = useState(false);
   const [readings, setReadings] = useState<Reading[]>([]);
   const [shown, setShown] = useState<ReaderId>("free");
+  const [files, setFiles] = useState<File[]>([]);
+  const [second, setSecond] = useState<Second>(null);
   const reading = readings.find(({ reader }) => reader === shown) ?? readings[0];
   const facts = reading?.facts ?? null;
   const unread = facts?.files.filter(({ problem }) => problem).map(({ name }) => name) ?? [];
@@ -94,8 +97,10 @@ export function CarCheck() {
     setReport(result.report);
   }
 
-  function filesRead(read: Reading[]) {
+  function filesRead(read: Reading[], from: File[]) {
     setReadings(read);
+    setFiles(from);
+    setSecond(null);
     if (read[0]) {
       setShown(read[0].reader);
       justAnswered.current = true;
@@ -270,7 +275,7 @@ export function CarCheck() {
           <div className="folds">
             {several && facts && (
               <Fold title="Where the readers differ" gist={differ.differences.length === 0 ? (differ.unseen > 0 ? "They agree on what they could all read" : "They agree") : `${differ.differences.length} ${differ.differences.length === 1 ? "thing" : "things"}, ${settled === 0 ? "to look at yourself" : `${settled} settled by the file's own words`}`} open={differ.differences.length > 0}>
-                <Differences {...differ} files={facts.files} />
+                <Differences {...differ} files={facts.files} sent={files} second={second} onSecond={setSecond} />
               </Fold>
             )}
             {!loading && (
