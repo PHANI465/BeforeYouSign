@@ -298,8 +298,8 @@ export function judge(facts: CheckedFacts, report: Pick<CarReport, "car" | "mile
     add({
       level: "ask",
       points: 0,
-      title: "These words may say the title is bad",
-      why: "Our own reader wasn't sure what they mean, so nothing was taken off the score. Read them yourself before you trust it.",
+      title: "Something here may say the title is bad",
+      why: `The files say ${list(facts.passedOver.slice(0, 3).map(({ quote }) => `“${quote.replace(/[.\s]+$/, "")}”`))}. Our own reader wasn't sure what that means, so nothing was taken off the score. Read it yourself.`,
       sources: facts.passedOver,
       ask: "Has this car ever had a salvage, rebuilt, flood, junk or lemon title?",
     });

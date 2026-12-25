@@ -238,7 +238,7 @@ describe("VINs", () => {
 
 test("words that may say the title is bad are something to ask about, and never cost points", () => {
   const verdict = judge({ ...car(), passedOver: [{ file: 4, page: 1, quote: "rebuilt title, drives great", proof: "found" }] }, null, TODAY);
-  expect(verdict).toMatchObject({ label: "Ask about these first", score: 100, findings: [{ level: "ask", points: 0, sources: [{ quote: "rebuilt title, drives great" }] }] });
+  expect(verdict).toMatchObject({ label: "Ask about these first", score: 100, findings: [{ level: "ask", points: 0, sources: [{ quote: "rebuilt title, drives great" }], why: expect.stringContaining("“rebuilt title, drives great”") }] });
 });
 
 test("a fact whose words aren't in the file never counts", () => {
