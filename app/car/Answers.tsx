@@ -37,7 +37,7 @@ function Ruling({ ruling, answers, second }: Pick<Difference, "ruling" | "answer
         {ruling ? "The file" : "Mistral"} backs {names.length === 0 ? "none of these answers" : new Intl.ListFormat("en-US").format(names)}
         {names.length > 0 && !found && ", which left this out"}.
       </strong>{" "}
-      {ruling ? ruling.why : `It points to “${second!.answer.quote}”.${second!.answer.proof === "picture" ? " That's in a photo, so check it yourself." : ""}`}
+      {ruling ? ruling.why : `It points to “${second!.answer.quote.replace(/[.\s]+$/, "")}”.${second!.answer.proof === "picture" ? " That's in a photo, so check it yourself." : ""}`}
     </p>
   );
 }
