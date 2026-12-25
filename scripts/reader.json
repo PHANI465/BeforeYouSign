@@ -1,0 +1,7 @@
+{
+  "reader.json": "8c9b69e79d388e9eda8bdfb0d7c24e5ae9882cce3b39c7f03c3d7440648f9df9",
+  "config.json": "24530e16eeaef5415fda93b1d0671e69db7edea975f2f462036ea41f220fc916",
+  "tokenizer.json": "c7a995f78d60cc3c253902f4b5becfe2f9d0b44f78e6e2f81a343a0cb71789e6",
+  "tokenizer_config.json": "fb54f027372062b2ca52282efb04d178a8b57167a00cd8f4e816515823a2c016",
+  "model.onnx": "28e81c5f50190629ff4c8eaa5ceba9065c57ac98625232a8faa2bf7cc0f752a2"
+}
