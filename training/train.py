@@ -3,7 +3,8 @@
     python train.py small      # 32 million numbers, small enough for a phone to download
     python train.py bigger     # 150 million
     python train.py taught     # the small one again, which also learns to answer as the bigger one does
-    python train.py final      # the same, with the check papers' wordings too: this is the one for the site
+    python train.py final      # the same, with the check papers' wordings too
+    python train.py site       # the same, with every wording there is, the final test's too: this is the one for the site
     add "quick" for a few minutes' trial run on little data
 
 It's meant to run on Kaggle; see kaggle.py. The model gives every word piece a label, so it can only point at words that
@@ -29,7 +30,7 @@ BASES = {
     "small": ("jhu-clsp/ettin-encoder-32m", "1b8ba06455dd44f80fc9c1ca9e22806157a57379", 1e-4),
     "bigger": ("jhu-clsp/ettin-encoder-150m", "45d08642849e5c5701b162671ac811b7654bfd9f", 5e-5),
 }
-BASES["taught"] = BASES["final"] = BASES["small"]
+BASES["taught"] = BASES["final"] = BASES["site"] = BASES["small"]
 PARTS = ["brakes", "engine", "transmission", "electrical", "steering", "suspension", "airbags", "fuel", "body", "lights", "tires", "other"]
 KINDS = ["history report", "inspection", "repair record", "title", "listing", "sale terms", "not about a car"]
 FIELDS = [
@@ -338,12 +339,15 @@ def main(size, quick):
     rng = random.Random(1)
     out = pathlib.Path("/kaggle/working")
     real_file = next(pathlib.Path("/kaggle/input").rglob("real.jsonl"))
-    taught, final = size in ("taught", "final"), size == "final"
-    subprocess.run([sys.executable, "simulate.py", "3000" if quick else "240000" if taught else "120000", "/tmp/made.jsonl", "--real", str(real_file), *(["--all"] if final else [])], check=True)
+    taught, final, site = size in ("taught", "final", "site"), size in ("final", "site"), size == "site"
+    subprocess.run([sys.executable, "simulate.py", "3000" if quick else "240000" if taught else "120000", "/tmp/made.jsonl", "--real", str(real_file), *(["--whole"] if site else ["--all"] if final else [])], check=True)
     papers = collections.defaultdict(list)
     for line in open("/tmp/made.jsonl", encoding="utf-8"):
         paper = json.loads(line)
         papers[paper["pile"]].append(paper)
+    if site:  # Papers like the final test's, but never the same ones. What owners wrote in 2026 stays out, so that can still be tested.
+        subprocess.run([sys.executable, "first.py", "1200" if quick else "168000", "/tmp/first.jsonl", "--seed", "2"], check=True)
+        papers["train"] += [paper for paper in map(json.loads, open("/tmp/first.jsonl", encoding="utf-8")) if paper["pile"] == "test"]
     # The test papers come from the first version of simulate.py, whose layouts and wordings the new one never uses.
     papers["test"] = [json.loads(line) for line in open(next(pathlib.Path("/kaggle/input").rglob("test.jsonl")), encoding="utf-8")][: 300 if quick else None]
     del papers["check"][10_000:]
@@ -423,7 +427,7 @@ def main(size, quick):
     tokenizer.save_pretrained(folder)
 
     _, chosen, answers = look("check")
-    # The final model has met the check papers' wordings, so they can't choose anything for it. All the others chose 0.9.
+    # These two have met the check papers' wordings, so they can't choose anything for them. All the others chose 0.9.
     floor = results["floor"] = 0.9 if final else best_floor(chosen, answers)
     results["check"], results["test"] = look("check", floor=floor)[0], look("test", floor=floor)[0]
     for photo in (True, False):

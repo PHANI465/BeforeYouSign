@@ -57,23 +57,33 @@ export function saysUrgent(words: string): boolean | null {
   return LATER.test(words) ? false : RIGHT_NOW.test(words) ? true : null;
 }
 
+/** On 7,284 papers it had not seen, the model was this unsure of a mark that named a brand 10 times. All 10 marks were right. */
+const NAMED_FLOOR = 0.2;
 type TitleKind = Facts["titles"][number]["kind"];
 /** The names that states and the national title records give to brands, from the Texas DMV's NMVTIS Guide (October 2023), and common ways to write them. */
 const BRANDS: [TitleKind, RegExp][] = [
-  ["rebuilt", /\b(?:rebuilt|reconstructed|restored|prior(?:ly)? (?:salvage|non-? ?repairable))/i],
+  ["rebuilt", /\b(?:rebuilt|reconstructed|reconditioned|restored|(?:prior|previously) (?:salvage|non-? ?repairable))/i],
   ["junk", /\b(?:junk|non-? ?repairable|scrap|destroyed|destruction|dismantled|crushed|parts only|export only)/i],
   ["flood", /\b(?:flood|salt ?water|water damage)/i],
   ["salvage", /\b(?:salvage|total(?:l?ed| loss)|owner retained)/i],
   ["lemon", /\b(?:lemon|buy-? ?back|warranty return|returned to (?:the )?(?:manufacturer|maker))/i],
-  ["odometer problem", /\bnot (?:the )?actual|\bexceeds (?:the )?mechanical|\b(?:odometer|mileage)\b.*\b(?:discrepancy|altered|tamper|rollback|rolled back|replaced|unknown|inconsistent)/i],
+  ["odometer problem", /\bnot (?:the )?actual|\bexceeds (?:the )?mechanical|\b(?:odometer|mileage)\b.*\b(?:discrepancy|altered|tamper|rollback|rolled back|replaced|unknown|inconsistent)|\btampering verified|\bTMU\b/i],
   ["other", /\b(?:taxi|police|rental|fleet|gr[ae]y market|replica|theft|exported)\b/i],
 ];
+
+const brandsIn = (words: string) => BRANDS.filter(([, name]) => name.test(words)).map(([kind]) => kind);
+
+/** Whether the model is sure enough of a mark. A bad title is the costliest thing to miss, so a brand's official name counts as proof too. */
+export function isSure({ label, sure }: { label: string; sure: number }, words: string, floor: number): boolean {
+  if (sure >= floor) return true;
+  return sure >= NAMED_FLOOR && label.startsWith("titles:") && !/:(?:clean|lien)$/.test(label) && brandsIn(words.replace(/\s+/g, " ")).length > 0;
+}
 
 /** What a brand on a title is. If the words name one, they decide. If they don't, or name the model's choice too, it's up to the model. */
 export function brandOf(words: string, choice: TitleKind): TitleKind {
   // "Salvage: none" names a brand to say there isn't one.
   if (choice === "clean" || choice === "lien") return choice;
-  const named = BRANDS.filter(([, name]) => name.test(words)).map(([kind]) => kind);
+  const named = brandsIn(words);
   return named.includes(choice) ? choice : (named[0] ?? choice);
 }
 

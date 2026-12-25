@@ -1,6 +1,6 @@
 """Makes used-car documents with the answers marked, for teaching a model to read the real thing.
 
-    python training/simulate.py <how many> <output.jsonl> [--seed 1] [--real real.jsonl] [--all]
+    python training/simulate.py <how many> <output.jsonl> [--seed 1] [--real real.jsonl] [--all | --whole]
 
 Each document is about one made-up car whose history is decided first, so the papers agree with each other the way real
 ones do. Every fact is marked by where its words start and end.
@@ -13,9 +13,10 @@ loans, what a word means, phone numbers, and ordinary sentences from US federal 
 With --real, some of the problems are described in owners' own words, from the file collect.py makes.
 
 The "check" pile uses wordings and layouts that the "train" pile never does, so it shows whether a model learned to read.
-With --all, the "train" pile gets those too. That's for the model the site will use, once every choice has been made.
+With --all, the "train" pile gets those too.
 The final test comes from the first version of this file (see kaggle.py), and nothing here may use its held-back wordings
-or layouts.
+or layouts. The one exception is --whole. It's for the model that people use, once the test has said all it can: that model
+should know what a thermostat is.
 The people, shops and VINs are made up.
 """
 
@@ -51,9 +52,9 @@ MONTHS = "January February March April May June July August September October No
 HELD_BACK_LAYOUT = re.compile(r"^\*\*\* \S.* \*\*\*$|^FOR SALE  |customer states noise\. Tech: |^  Result: |^  Notes: |^Purchase Agreement$|^Meeting notes$", re.M)
 
 
-def read_parts():
+def read_parts(name="parts.txt"):
     """For each part: things that get replaced, what goes wrong with them, and other work done on them."""
-    lines = [line for line in (pathlib.Path(__file__).parent / "parts.txt").read_text(encoding="utf-8").splitlines() if line and line[0] != "#"]
+    lines = [line for line in (pathlib.Path(__file__).parent / name).read_text(encoding="utf-8").splitlines() if line and line[0] != "#"]
     return {name: tuple(words.split("; ") for words in lists) for name, *lists in zip(*[iter(lines)] * 4)}
 
 
@@ -127,6 +128,39 @@ CARS_WORDS = [["Repair order", "Invoice", "RO", "Work order", "Service invoice",
 HELD_BACK = re.compile(r"^(put in |noted |oil service$|odometer shows|damage to rear$|small dent reported after|damage rated moderate|severe damage, vehicle not|salvage title or certificate|title reissued as|flood title issued$|title branded: lemon buyback|non-repairable cert|odometer discrepancy|active lien|"
                        r"new title issued, no problems reported|title brand: exported|as is, where is|full warranty by dealer|manufacturer's original warranty has not|buyer has bought|was rear ended once|have title, ready|bought it new|timing belt already|very clean inside)|\b(parking brake cable|below the legal limit|thermostat|ticking noise|rear differential|shudders at 40 mph|ignition switch|draining overnight|inner tie rods|binding|wheel bearing|humming at speed|side curtain airbag|not connected|fuel line|losing pressure|"
                        r"frame rail|dented|license plate light|dim|right rear tire|tread wear bars|mismatched|heater core|stolen)\b|keep an eye on it|repair today|flood check: no record found", re.I)
+
+
+# The names of brands in the national title records, from the Texas DMV's NMVTIS Guide of October 2023, and ways they get written.
+OFFICIAL = {
+    "junk": ["non-repairable", "nonrepairable", "non repairable", "junked", "scrapped", "crushed", "destroyed", "export only", "export only vehicle", "certificate of destruction", "abandoned, junk", "not eligible for title"],
+    "salvage": ["totaled", "total loss", "salvage - damage or not specified", "salvage - stolen", "salvage retention", "owner retained", "owner retained salvage", "salvage certificate", "insurance total loss"],
+    "rebuilt": ["rebuilt salvage", "prior salvage", "prior non-repairable / repaired", "previously salvage", "assembled from parts", "reconditioned salvage", "salvaged and rebuilt"],
+    "flood": ["flood damage", "salt water damage", "saltwater damage", "fresh water damage", "water damaged"],
+    "lemon": ["warranty return", "manufacturer buy back", "lemon law", "lemon law vehicle", "reacquired by manufacturer", "nonconforming vehicle", "defect not corrected"],
+    "odometer problem": ["not actual", "odometer not actual", "mileage not actual", "odometer discrepancy", "mileage discrepancy", "odometer tampering verified", "tampering verified", "odometer may be altered", "odometer altered", "odometer replaced", "odometer rolled back", "in excess of mechanical limits", "TMU"],
+    "other": ["prior taxi", "original taxi", "prior police", "original police", "former rental", "recovered theft", "stolen, recovered", "replica", "kit", "exported", "fire damage", "hail damage", "vandalism", "bonded title", "memorandum copy", "antique", "street rod", "VIN replaced", "modified"],
+}
+NOT_BRANDED = ["Non-repairable: no", "Export only: no", "Totaled: no record", "Owner retained: none", "Not actual mileage: no", "Exceeds mechanical limits: no", "Odometer discrepancy: none found", "Odometer tampering: not reported", "Warranty return: no", "Salt water damage: none", "Crushed or destroyed: no record", "Certificate of destruction: none issued", "Prior police or taxi: no",
+               "Title brands checked: salvage, junk, rebuilt, flood, lemon. None found", "Salvage | Junk | Rebuilt | Flood | Lemon: no problem", "No junk, salvage or non-repairable record", "Not reported as totaled", "Not salvage, not flood, not rebuilt", "Damage brand check: clear", "Mileage brand check: actual", "Odometer: actual mileage"]
+EXPLAINED = ["Non-repairable: a vehicle that may only be used for parts or scrap.", "Not actual mileage means the seller knows the odometer is wrong.", "Exceeds mechanical limits means the odometer has rolled over.", "Export only vehicles can't be registered in the United States.", "Owner retained means the owner kept the car after the insurer paid.", "A certificate of destruction means a car can never return to the road.", "Junk vehicles may not be titled again.", "What is a totaled car? One that costs more to fix than it's worth."]
+# Printed on every title or mileage statement, whatever is true of the car.
+PREPRINTED = []
+EVERY_FORM = ["[ ] The odometer reading is not the actual mileage. WARNING - ODOMETER DISCREPANCY", "[ ] The mileage stated is in excess of its mechanical limits", "[X] Reflects the actual mileage", "Check one: actual mileage / not actual mileage / exceeds mechanical limits", "( ) Not actual mileage", "( ) Exceeds mechanical limits", "Federal law requires you to state the mileage when you transfer ownership.",
+              "I certify that the odometer reading is the actual mileage unless one of these is checked:", "1. Mileage in excess of mechanical limits   2. Not actual mileage - warning, odometer discrepancy", "Any alteration or erasure voids this title", "Brands may include: salvage, rebuilt, flood, junk, non-repairable", "If salvage or rebuilt, attach form 61", "False statements may result in fines", "Assignment of title by registered owner"]
+
+
+def whole():
+    """Adds every word there is, held back or not."""
+    global HELD_BACK, HELD_BACK_LAYOUT
+    HELD_BACK = HELD_BACK_LAYOUT = re.compile("(?!)")
+    for part, more in read_parts("parts_site.txt").items():
+        for known, words in zip(PARTS[part], more):
+            known += words
+    for kind, names in OFFICIAL.items():
+        BRANDED[kind] += names
+    NOTHING.extend(NOT_BRANDED)
+    MEANS.extend(EXPLAINED)
+    PREPRINTED.extend(EVERY_FORM)
 
 
 class Page:
@@ -553,6 +587,8 @@ def title(hand, car, page):
              [f"{rng.choice(['OWNER', 'NAME OF OWNER', 'REGISTERED OWNER'])} {rng.choice(NAMES).upper()}"], [f"{rng.choice(['CONTROL NO.', 'TITLE NO.', 'DOCUMENT'])} {rng.randint(10**7, 10**9)}"]]
     if kind != "lien":
         lines.append([rng.choice(["LIENHOLDER: NONE", f"FIRST LIEN: {rng.choice(BANKS)}   RELEASED {rng.randint(1, 12):02}/02/2019", "NO LIENS RECORDED", "LIEN: NONE", f"LIEN RELEASED BY {rng.choice(BANKS).upper()}"])])
+    if PREPRINTED and rng.random() < 0.5:
+        lines += [[words] for words in rng.sample(PREPRINTED, rng.randint(1, 5))]
     rng.shuffle(lines)
     for line in lines:
         page(*line)
@@ -645,9 +681,12 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--real")
     parser.add_argument("--all", action="store_true")
+    parser.add_argument("--whole", action="store_true")
     options = parser.parse_args()
+    if options.whole:
+        whole()
     real = own_words(options.real)
     ordinary = (pathlib.Path(__file__).parent / "ordinary.txt").read_text(encoding="utf-8").splitlines()
     with open(options.out, "w", encoding="utf-8", newline="\n") as file:
         for number in range(options.count):
-            file.write(json.dumps(make(number, options.seed, real, ordinary, options.all), ensure_ascii=False) + "\n")
+            file.write(json.dumps(make(number, options.seed, real, ordinary, options.all or options.whole), ensure_ascii=False) + "\n")

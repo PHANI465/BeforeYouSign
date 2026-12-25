@@ -7,6 +7,7 @@
     python training/kaggle.py <your Kaggle name> taught
     python training/kaggle.py <your Kaggle name> final
     python training/kaggle.py <your Kaggle name> marks
+    python training/kaggle.py <your Kaggle name> site
 
 Sign in first with: uvx kaggle auth login. Each run reads what the ones above it saved.
 """
@@ -27,6 +28,7 @@ RUNS = {
     "bigger": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py bigger", "gpu": True, "reads": ["collect", "test"]},
     "taught": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py taught", "gpu": True, "reads": ["collect", "test", "bigger"]},
     "final": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py final", "gpu": True, "reads": ["collect", "test", "bigger"]},
+    "site": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "parts_site.txt", "train.py", "samples.json"], "command": "train.py site", "gpu": True, "reads": ["collect", "test", "bigger"]},
     "marks": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "marks.py"], "command": "marks.py small bigger taught final", "gpu": True, "reads": ["collect", "test", "small", "bigger", "taught", "final"]},
 }
 
@@ -34,8 +36,8 @@ RUNS = {
 def main(user, name, *extra):
     run = RUNS[name]
     files = {file: (HERE / file).read_text(encoding="utf-8") for file in run["files"]}
-    if name == "test":
-        files["simulate.py"] = subprocess.run(["git", "show", FIRST], cwd=HERE, capture_output=True, check=True).stdout.decode()
+    if name in ("test", "site"):
+        files["simulate.py" if name == "test" else "first.py"] = subprocess.run(["git", "show", FIRST], cwd=HERE, capture_output=True, check=True).stdout.decode()
     script = f"""import pathlib, subprocess, sys
 for name, text in {files!r}.items():
     pathlib.Path(name).write_text(text, encoding="utf-8")

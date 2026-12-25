@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { checkFacts } from "../src/files/check.ts";
-import { brandOf, factsFrom, type Mark, readDate, readNumber, saysUrgent } from "../src/files/marks.ts";
+import { brandOf, factsFrom, isSure, type Mark, readDate, readNumber, saysUrgent } from "../src/files/marks.ts";
 import type { OpenedFile } from "../src/files/open.ts";
 
 const page = (text: string, words: [string, string][], kind = "history report") => {
@@ -126,5 +126,20 @@ describe("what a brand on a title is", () => {
   test("saying there's no brand isn't a brand", () => {
     expect(brandOf("Salvage: none", "clean")).toBe("clean");
     expect(brandOf("Lien, Salvage City Credit Union", "lien")).toBe("lien");
+  });
+});
+
+describe("how sure the model has to be", () => {
+  const sure = (label: string, words: string, chance: number) => isSure({ label, sure: chance }, words, 0.9);
+  test("very, for most facts", () => {
+    expect(sure("mileage", "41,200", 0.95)).toBe(true);
+    expect(sure("mileage", "41,200", 0.6)).toBe(false);
+    expect(sure("accidents:severe", "Total loss", 0.6)).toBe(false);
+  });
+  test("less, when the words name an official brand", () => {
+    expect(sure("titles:junk", "Non-repairable\ncertificate issued", 0.3)).toBe(true);
+    expect(sure("titles:junk", "Certificate issued", 0.3)).toBe(false);
+    expect(sure("titles:junk", "Non-repairable certificate issued", 0.1)).toBe(false);
+    expect(sure("titles:clean", "Salvage: none", 0.6)).toBe(false);
   });
 });

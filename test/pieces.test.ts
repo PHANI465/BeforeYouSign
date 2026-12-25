@@ -32,7 +32,7 @@ test("labelled pieces become marks, without the spaces and punctuation around th
 
 const text = "one two three";
 const places: Place[] = [[0, 0], [0, 3], [3, 7], [7, 13]];
-const read = (pieces: Record<string, number>[], floor = 0) => joinPieces(text, places, [chance({ nothing: 1 }), ...pieces.map(chance)], labels, floor).map(({ label, start, end }) => `${label} ${text.slice(start, end)}`);
+const read = (pieces: Record<string, number>[]) => joinPieces(text, places, [chance({ nothing: 1 }), ...pieces.map(chance)], labels).map(({ label, start, end }) => `${label} ${text.slice(start, end)}`);
 
 test("a fact is split where a new one begins, or where words between them weren't marked", () => {
   const [begin, inside, nothing] = [{ "B-claims:title": 1 }, { "I-claims:title": 1 }, { nothing: 1 }];
@@ -45,10 +45,9 @@ test("the pieces of one accident decide its kind together, instead of making thr
   expect(read([{ "B-accidents:minor": 0.6, "B-accidents:severe": 0.4 }, { "I-accidents:minor": 0.1, "I-accidents:severe": 0.9 }, { "I-accidents:minor": 0.55, "I-accidents:severe": 0.45 }])).toEqual(["accidents:severe one two three"]);
 });
 
-test("a fact that the model isn't sure of is left out", () => {
-  const unsure: Record<string, number>[] = [{ "B-vins": 0.6, nothing: 0.4 }, { nothing: 1 }, { nothing: 1 }];
-  expect(read(unsure, 0.5)).toEqual(["vins one"]);
-  expect(read(unsure, 0.7)).toEqual([]);
+test("a fact is as sure as its pieces are together", () => {
+  const [mark] = joinPieces(text, places, [chance({ nothing: 1 }), chance({ "B-vins": 0.8, nothing: 0.2 }), chance({ "I-vins": 0.6, nothing: 0.4 }), chance({ nothing: 1 })], labels);
+  expect(mark!.sure).toBeCloseTo(0.7);
 });
 
 test("scores become chances", () => {

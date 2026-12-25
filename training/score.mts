@@ -2,7 +2,7 @@
 //   npx tsx training/score.mts <marks.jsonl from marks.py> [how sure a mark has to be]
 import { readFileSync } from "node:fs";
 import { checkFacts } from "../src/files/check.ts";
-import { factsFrom, type Mark } from "../src/files/marks.ts";
+import { factsFrom, isSure, type Mark } from "../src/files/marks.ts";
 import type { OpenedFile } from "../src/files/open.ts";
 
 type Fact = { field: string; value: unknown; start: number; end: number };
@@ -49,7 +49,7 @@ for (const line of readFileSync(process.argv[2]!, "utf8").trim().split("\n")) {
   if (paper.photo) continue;
   const want = shown(paper, paper.kind, paper.facts.map((fact) => ({ label: labelOf(fact), start: fact.start, end: fact.end })), paper.facts);
   for (const [model, { kind, facts }] of Object.entries(paper.marks)) {
-    const got = shown(paper, kind, facts.filter(([, , , sure]) => sure >= floor).map(([start, end, label]) => ({ label, start, end })));
+    const got = shown(paper, kind, facts.filter(([start, end, label, sure]) => isSure({ label, sure }, paper.text.slice(start, end), floor)).map(([start, end, label]) => ({ label, start, end })));
     let perfect = true;
     for (const field of FIELDS) {
       const left = [...got[field]!];

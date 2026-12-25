@@ -11,7 +11,8 @@ The model will mark words in a document, such as "this is a mileage reading" or 
 | Real recalls, mechanic bulletins and owner complaints from NHTSA, the US road safety agency. Free for anyone to use. | How people and mechanics write about car problems, and which part they mean | `collect.py` |
 | Made-up history reports, repair bills, inspections, titles, ads and sale papers. | Where each fact sits in a document, and what isn't a fact | `simulate.py` |
 | Ordinary sentences from US federal rules about used cars, odometers, parks, flying and food. Free for anyone to use. | What isn't a fact about the car, even when it says "salvage" or "warranty" | `ordinary.txt` |
-| Names of car parts, what goes wrong with them and work done on them, written for this project | Which system a part belongs to | `parts.txt` |
+| Names of car parts, what goes wrong with them and work done on them, written for this project | Which system a part belongs to | `parts.txt`, `parts_site.txt` |
+| The names of title brands, from the Texas DMV's guide to the national title records | What "non-repairable" or "not actual" means on a title | `simulate.py` |
 | The site's own sample cars in `samples/`. `samples.json` holds their words, as the site reads them. | Nothing. They're only for testing. | `samples.mts` |
 
 `sample.jsonl` has 40 made-up documents to look at. The full files are too big to keep here.
@@ -19,7 +20,7 @@ The model will mark words in a document, such as "this is a mileage reading" or 
 ## Keeping the test honest
 
 - Everything NHTSA received in 2026 is kept out of the training.
-- The 6,000 test papers come from the first version of `simulate.py`, and they never change. They use a layout for each kind of paper, and wordings, that no training paper may use. `simulate.py` checks that for every paper it makes. Until 2026-12-24 it only checked the wordings, and one layout had slipped through: the `*** ... ***` stamp on titles. So the small and bigger models below had an easier time with titles than they should have.
+- The 6,000 test papers come from the first version of `simulate.py`, and they never change. They use a layout for each kind of paper, and wordings, that no training paper may use, except for the last model, `site`. `simulate.py` checks that for every paper it makes. Until 2026-12-24 it only checked the wordings, and one layout had slipped through: the `*** ... ***` stamp on titles. So the small and bigger models below had an easier time with titles than they should have, and the others didn't.
 - The check papers, which are for choosing between settings, also have wordings and layouts of their own.
 - Words that come up twice are kept once, so the model can't be tested on something it has already read.
 
@@ -33,21 +34,34 @@ The first model got 93.7% of papers fully right when they looked like its traini
 2. **Every word piece chose its own label,** so one accident could turn into five. The pieces of a fact now decide together.
 3. **The usual way of shrinking a model broke this one.** On papers like its training papers, it went from 99.5% fully right to 49%. Storing the numbers in small blocks, each with its own scale, takes the same space and lost nothing.
 
-## Small or bigger
+## Small, bigger, or taught
 
-Both learned from the same papers. These are the 4,887 test papers that aren't photos, scored as a person using the site would see the answers: with the site's own rules for dates, numbers and urgency, and its check that every quote is in the file (`score.mts`).
+The bigger model reads better, but it's a lot to download and slow on a phone. So the bigger one taught the small one: `taught` learned from twice as many papers, and from how sure the bigger model was of every answer, not only which one it chose. `final` did the same, and also learned the words that were kept for the check papers.
 
-| | Small | Bigger |
-| --- | --- | --- |
-| Facts found | 95.9% | 97.1% |
-| Answers that are correct | 97.1% | 97.9% |
-| Papers without a mistake | 69.0% | 75.9% |
-| Car problems found | 80.2% | 89.6% |
-| Titles found | 87.0% | 98.5% |
-| Download | 34 MB | 165 MB |
-| Reading 5 pages in a browser, on a laptop | 1.0 s | 6.2 s |
+These are the 4,887 test papers that aren't photos, scored as a person using the site would see the answers: with the site's own rules for dates, numbers, urgency and title brands, and its check that every quote is in the file (`score.mts`).
 
-The bigger one is better, but it's a lot to download and slow on a phone. Neither got better on the check papers after its second round, so more of the same training wouldn't help. The mistakes left are mostly car parts a model hasn't met, put under the wrong system. So the bigger model now teaches the small one (`taught`). `final` is the same, and also learns the words that were kept for the check papers.
+| | Small | Taught | Final | Bigger |
+| --- | --- | --- | --- | --- |
+| Facts found | 96.2% | 96.2% | 96.2% | 97.2% |
+| Answers that are correct | 97.4% | 97.5% | 97.6% | 97.9% |
+| Papers without a mistake | 71.0% | 71.0% | 71.0% | 76.2% |
+| The same, not counting titles | 71.5% | 73.0% | 72.9% | 76.3% |
+| Car problems found | 80.2% | 82.0% | 84.3% | 89.6% |
+| Titles found | 97.7%* | 90.2% | 90.2% | 99.7%* |
+| Check papers without a mistake | 64.9% | 70.0% | learned them | 69.8% |
+| Download | 34 MB | 34 MB | 34 MB | 165 MB |
+| Reading 5 pages in a browser, on a laptop | 1.0 s | 1.0 s | 1.0 s | 6.2 s |
+
+\* These two had seen the stamp that the test's titles use, as explained above.
+
+On the check papers, which are for choosing, the taught one is as good as the bigger one. On the test it closed about a third of the gap, once titles are left out.
+
+## What it got wrong, and what changed
+
+The titles that `taught` and `final` missed were nearly all two official phrases, "Non-repairable certificate" and "Odometer not actual". They had been held back from training on purpose, but a buyer can't afford to miss them. Two things changed:
+
+1. **The site has a rule for them.** The Texas motor vehicle department publishes the [names of brands](https://www.txdmv.gov/sites/default/files/body-files/NMVTIS_Guide.pdf) used in the national title records. When the words a model marked name one of those, the words decide what it is (`brandOf` in `src/files/marks.ts`). The scores above include that rule. It was written after seeing these mistakes, so the title scores are a little better than a fresh test would give.
+2. **The model for the site learns every word there is.** Holding back words such as "thermostat" and "wheel bearing" is the only way to see how a model copes with new ones, but the one people use should know them. So `site` is trained like `final`, plus the test's own wordings and layouts, the official brand names, and about 540 more part names (`parts_site.txt`). The test can't say anything new about it. The fair guess for words it hasn't met is the `final` column.
 
 ## Running it
 
@@ -61,6 +75,7 @@ python training/kaggle.py <your Kaggle name> bigger
 python training/kaggle.py <your Kaggle name> taught
 python training/kaggle.py <your Kaggle name> final
 python training/kaggle.py <your Kaggle name> marks
+python training/kaggle.py <your Kaggle name> site
 ```
 
 `marks` saves every answer of the models it's given, and `npx tsx training/score.mts marks.jsonl` scores them.

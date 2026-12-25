@@ -73,10 +73,9 @@ const sum = (chances: Float32Array, at: number[]) => at.reduce((total, i) => tot
 
 /**
  * Joins pieces into marked words. The pieces of a fact first agree on what it is, such as an accident, and then decide
- * together which kind. It has to match spans() in training/train.py, which the model is tested with. Facts the model is
- * less sure of than `floor` are left out.
+ * together which kind. It has to match spans() in training/train.py, which the model is tested with.
  */
-export function joinPieces(text: string, places: Place[], chances: Float32Array[], { names, groups }: Labels, floor = 0): Mark[] {
+export function joinPieces(text: string, places: Place[], chances: Float32Array[], { names, groups }: Labels): (Mark & { sure: number })[] {
   const found: { group: Labels["groups"][number]; start: number; end: number; at: number[]; sure: number }[] = [];
   for (let i = 1; i < places.length; i++) {
     let [start, end] = places[i]!;
@@ -97,13 +96,13 @@ export function joinPieces(text: string, places: Place[], chances: Float32Array[
   return found.flatMap(({ group, start, end, at, sure }) => {
     while (start < end && EDGE.includes(text[start]!)) start++;
     while (end > start && EDGE.includes(text[end - 1]!)) end--;
-    if (start === end || sure / at.length < floor) return [];
+    if (start === end) return [];
     const kinds = new Map<string, number>();
     for (const label of group.members) {
       const kind = names[label]!.slice(2);
       kinds.set(kind, (kinds.get(kind) ?? 0) + at.reduce((total, i) => total + chances[i]![label]!, 0));
     }
     const [label] = [...kinds].reduce((best, kind) => (kind[1] > best[1] ? kind : best));
-    return [{ label, start, end }];
+    return [{ label, start, end, sure: sure / at.length }];
   });
 }

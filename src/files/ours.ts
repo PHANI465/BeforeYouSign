@@ -1,6 +1,6 @@
 import { checkFacts } from "./check.ts";
 import type { CheckedFacts } from "./facts.ts";
-import { factsFrom, type MarkedPage } from "./marks.ts";
+import { factsFrom, isSure, type MarkedPage } from "./marks.ts";
 import { FileProblem, isPicture, type OpenedFile } from "./open.ts";
 import { chancesOf, joinPieces, type Labels, parts, placesOf, sortLabels } from "./pieces.ts";
 
@@ -76,7 +76,9 @@ export async function markPage({ labels, floor, longest, cut, score }: Reader, p
       kind = first.reduce((best, one) => (one.score > best.score ? one : best)).name.slice("kind:".length);
     }
     const chances = ids.map((_, at) => chancesOf(scores.subarray(at * each, (at + 1) * each)));
-    for (const mark of joinPieces(part, placesOf(part, tokens), chances, labels, floor)) marks.push({ ...mark, start: mark.start + from, end: mark.end + from });
+    for (const { label, start, end, sure } of joinPieces(part, placesOf(part, tokens), chances, labels)) {
+      if (isSure({ label, sure }, part.slice(start, end), floor)) marks.push({ label, start: start + from, end: end + from });
+    }
     from += part.length;
   }
   return { text, kind, marks };
