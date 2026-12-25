@@ -42,7 +42,7 @@ An AI reads history reports, inspections, repair bills, titles, listings and pho
 
 - **Every fact shows its source.** The AI has to copy the words that support each fact. The site then looks for those words in the file and says so when they aren't there. Photos and scans have no text that can be trusted, so facts from them are marked for you to check.
 - **Files can't give orders.** The AI is told to treat a file as evidence, even if the seller hid instructions in it. `samples/tricky` has one that tries.
-- **Our own reader can only point at words that are there,** so it can't make up a fact, but it can miss one or misname it. It's about 40 MB to download, once. [`training/`](training/README.md) says how it was made and how well it reads.
+- **Our own reader can only point at words that are there,** so it can't make up a fact, but it can miss one or misname it. If it finds nothing in a line that seems to say the title is bad, the page shows you that line. It's about 40 MB to download, once. [`training/`](training/README.md) says how it was made and how well it reads.
 - **Files aren't saved here.** GPT-5.2's reads go through Vercel, which says it deletes them as soon as they're answered, to OpenAI, which normally deletes them within 30 days. With your own key they go to Anthropic, which normally does the same.
 - **It reads PDFs, photos and text files.** Send up to 8 at a time, 30 pages and 4 MB in all. A PDF locked with a password, or a Word file, has to be saved as a new PDF first.
 - **GPT-5.2 stops at $0.50 a day.** The most a read could cost is set aside before it starts, so many people at once can't go over.

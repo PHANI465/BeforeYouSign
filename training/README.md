@@ -1,6 +1,6 @@
 # Training data for the site's own model
 
-The site can have an AI read a seller's papers. This folder is for teaching a small model to do the same job, so it can run without a paid service. It isn't on the site yet.
+The site can have an AI read a seller's papers. This folder is how a small model was taught to do the same job, so it can run without a paid service. It's on the site as "our own reader", and it runs on the visitor's device.
 
 The model will mark words in a document, such as "this is a mileage reading" or "this says salvage". It can only point at words that are there, so it can't make up a fact.
 
@@ -62,6 +62,8 @@ The titles that `taught` and `final` missed were nearly all two official phrases
 
 1. **The site has a rule for them.** The Texas motor vehicle department publishes the [names of brands](https://www.txdmv.gov/sites/default/files/body-files/NMVTIS_Guide.pdf) used in the national title records. When the words a model marked name one of those, the words decide what it is (`brandOf` in `src/files/marks.ts`). The scores above include that rule. It was written after seeing these mistakes, so the title scores are a little better than a fresh test would give.
 2. **The model for the site learns every word there is.** Holding back words such as "thermostat" and "wheel bearing" is the only way to see how a model copes with new ones, but the one people use should know them. So `site` is trained like `final`, plus the test's own wordings and layouts, the official brand names, and about 540 more part names (`parts_site.txt`). The test can't say anything new about it. The fair guess for words it hasn't met is the `final` column.
+
+The site also has a safety net, since a small model will always miss some. If a line says something like "rebuilt title, drives great" and the model found no title or accident in it, the page shows that line and asks the person to read it (`passedOver` in `src/files/marks.ts`). `final` missed 183 bad titles on the test papers, and the net pointed at every one. It also points at the odd line that means nothing, so it never changes the score.
 
 ## Running it
 
