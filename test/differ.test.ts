@@ -36,6 +36,13 @@ describe("what the readers disagree about", () => {
     const worn = (urgent: boolean) => ({ problems: [{ part: "brakes", what: "Pads worn to 2 mm", urgent, quote: "Pads worn to 2 mm" }] });
     expect(says(read("own", worn(true)), read("ours", worn(false)))).toEqual([["Needs work", "Pads worn to 2 mm (urgent)", "Pads worn to 2 mm"]]);
   });
+  test("two problems with the same part, one urgent and one not, are two problems", () => {
+    const problem = (what: string, urgent: boolean) => ({ problems: [{ part: "other", what, urgent, quote: what }] });
+    expect(says(read("free", problem("Alarm reads 11.8 volts", true)), read("ours", problem("Crossmember rough", false)))).toEqual([
+      ["Needs work", "Alarm reads 11.8 volts (urgent)", null],
+      ["Needs work", null, "Crossmember rough"],
+    ]);
+  });
   test("different answers from the same words, side by side", () => {
     const owners = (count: number) => ({ owners: [{ count, quote: "Number of owners: 2" }] });
     expect(says(read("free", owners(3)), read("ours", owners(2)))).toEqual([["Owners on record", "3", "2"]]);
