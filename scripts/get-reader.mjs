@@ -8,20 +8,20 @@ const FROM = `https://github.com/PHANI465/BeforeYouSign/releases/download/reader
 const FILES = JSON.parse(readFileSync(new URL("./reader.json", import.meta.url), "utf8"));
 
 const folder = new URL(`../public/reader/${VERSION}/`, import.meta.url);
-const right = (data, sha256) => createHash("sha256").update(data).digest("hex") === sha256;
+const right = (data, { sha256, bytes }) => data.length === bytes && createHash("sha256").update(data).digest("hex") === sha256;
 mkdirSync(folder, { recursive: true });
 await Promise.all(
-  Object.entries(FILES).map(async ([name, sha256]) => {
+  Object.entries(FILES).map(async ([name, wanted]) => {
     const place = new URL(name, folder);
     try {
-      if (right(readFileSync(place), sha256)) return;
+      if (right(readFileSync(place), wanted)) return;
     } catch {
       // It isn't here yet.
     }
     const response = await fetch(`${FROM}/${name}`);
     if (!response.ok) throw new Error(`Couldn't download ${name}: ${response.status}`);
     const data = Buffer.from(await response.arrayBuffer());
-    if (!right(data, sha256)) throw new Error(`${name} isn't the file it should be.`);
+    if (!right(data, wanted)) throw new Error(`${name} isn't the file it should be.`);
     writeFileSync(place, data);
   }),
 );
