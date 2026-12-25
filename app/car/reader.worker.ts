@@ -1,3 +1,4 @@
+import sizes from "../../scripts/reader.json";
 import { FileProblem, type OpenedFile } from "../../src/files/open.ts";
 import { openReader, type Reader, readWithOurs } from "../../src/files/ours.ts";
 import type { FromWorker } from "./onDevice.ts";
@@ -10,8 +11,9 @@ let opening: Promise<Reader> | null = null;
 async function download(file: string): Promise<Uint8Array> {
   const response = await fetch(`${FOLDER}/${file}`);
   if (!response.ok) throw new Error(`${file}: ${response.status}`);
-  const size = Number(response.headers.get("content-length"));
-  if (file !== "model.onnx" || !size || !response.body) return new Uint8Array(await response.arrayBuffer());
+  if (file !== "model.onnx" || !response.body) return new Uint8Array(await response.arrayBuffer());
+  // The server compresses it on the way and doesn't say how big it is, so the size has to be known here.
+  const size = sizes[file].bytes;
   const data = new Uint8Array(size);
   let at = 0;
   let told = -1;
@@ -22,6 +24,7 @@ async function download(file: string): Promise<Uint8Array> {
     const share = Math.floor((at / size) * 20) * 5;
     if (share > told) say({ step: `downloading, ${(told = share)}% done` });
   }
+  if (at !== size) throw new Error(`${file}: ${at} of ${size} bytes`);
   return data;
 }
 
