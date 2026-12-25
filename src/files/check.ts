@@ -12,6 +12,9 @@ function valueIn(fact: object): string {
   return "";
 }
 
+/** Some ads write $4,800 as $4.8k. */
+const inThousands = (fact: object) => ("dollars" in fact ? plain(`${(fact.dollars as number) / 1000}k`) : null);
+
 /** Looks for each fact's quote in the file it names, and corrects the page. */
 export function checkFacts(facts: Facts, files: OpenedFile[]): CheckedFacts {
   // A quote from a table can follow either order, so it may match either one.
@@ -21,7 +24,7 @@ export function checkFacts(facts: Facts, files: OpenedFile[]): CheckedFacts {
     const orders = texts[fact.file - 1];
     if (!orders) return { ...fact, proof: "missing" };
     const quote = plain(fact.quote);
-    if (quote.length >= 3 && quote.includes(valueIn(fact))) {
+    if (quote.length >= 3 && [valueIn(fact), inThousands(fact)].some((value) => value !== null && quote.includes(value))) {
       for (const pages of orders) {
         const page = pages.findIndex((text) => text.includes(quote));
         if (page >= 0) return { ...fact, page: page + 1, proof: "found" };
