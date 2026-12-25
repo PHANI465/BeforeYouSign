@@ -38,7 +38,7 @@ export async function askSecond(files: File[], questions: OpenQuestion[]): Promi
       asked.push({ question, page: places.get(place)! });
     }
     if (asked.length === 0) return { answers: questions.map((question) => ({ question, answer: UNSURE })) };
-    const body: SecondRequest = { pages, questions: asked.map(({ question: { about, options }, page }) => ({ about, options, page })) };
+    const body: SecondRequest = { pages, questions: asked.map(({ question: { about, options, words }, page }) => ({ about, options, words, page })) };
     const response = await fetch("/api/second", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (response.status === 413) return { problem: "Those pages are too big to send. Look at the words yourself." };
     const reply = (await response.json()) as SecondReply;

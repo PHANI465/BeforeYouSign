@@ -4,15 +4,15 @@ import { type Counter, costOfTokens, DAILY_LIMIT, reserve } from "../src/files/b
 import type { Difference } from "../src/files/differ.ts";
 import { type Hold, NothingLeft } from "../src/files/free.ts";
 import type { OpenedFile } from "../src/files/open.ts";
-import { LIMITS, openQuestions } from "../src/files/questions.ts";
+import { LIMITS, NOT_THERE, openQuestions } from "../src/files/questions.ts";
 import { askSecond, explainSecond, mostSecondTokens, SecondRequest } from "../src/files/second.ts";
 
 const PRICE = { input: 1.5, output: 7.5 };
 const asked: SecondRequest = {
   pages: [{ text: "Service records included.\n90 day limited warranty." }, { picture: "data:image/jpeg;base64,AAAA" }],
   questions: [
-    { about: "Warranty", options: ["Another warranty", "The page doesn't say this."], page: 0 },
-    { about: "Title", options: ["Flood title", "Clean title"], page: 1 },
+    { about: "Warranty", options: ["Another warranty", NOT_THERE], words: ["90 day limited warranty."], page: 0 },
+    { about: "Title", options: ["Flood title", "Clean title"], words: ["FLOOD"], page: 1 },
   ],
 };
 
@@ -21,7 +21,7 @@ function pretendVercel(answers: object[] | string, reply: { status?: number; end
   const ask = (async (url, options) => {
     sent.push({ url: String(url), body: JSON.parse(options!.body as string) });
     if (reply.status) return Response.json({ error: { type: "x", message: "secret words from a page" } }, { status: reply.status });
-    const text = typeof answers === "string" ? answers : JSON.stringify({ answers });
+    const text = typeof answers === "string" ? answers : JSON.stringify({ answers: answers.map((answer) => ({ why: "It says so.", ...answer })) });
     return Response.json({ status: reply.ended ?? "completed", output: [{ type: "message", content: [{ type: "output_text", text }] }], usage: { input_tokens: 2_000, output_tokens: 200 } });
   }) as typeof fetch;
   return { ask, sent };
@@ -47,6 +47,8 @@ describe("asking a second AI", () => {
     expect([body.model, body.providerOptions]).toEqual(["mistral/mistral-medium-3.5", { gateway: { only: ["mistral"] } }]);
     expect(body.input[0].content.map(({ type }: any) => type)).toEqual(["input_text", "input_text", "input_text", "input_image", "input_text"]);
     expect(body.input[0].content.at(-1).text).toContain("Question 1, about page 1");
+    expect(body.input[0].content.at(-1).text).toContain('Words people pointed to: "90 day limited warranty."');
+    expect(body.input[0].content.at(-1).text, "no hints about a photo, which can't be checked").not.toContain("FLOOD");
     expect(JSON.stringify(body)).not.toMatch(/GPT|Claude|our own reader/i);
   });
 
@@ -59,6 +61,11 @@ describe("asking a second AI", () => {
     expect(await answer({ question: 1, answer: "A", quote: "90 day" }, { question: 1, answer: "B", quote: "90 day" }), "two answers to one question").toEqual([unsure, unsure]);
   });
 
+  test("takes \"none\" as \"none of the above\" when that is one of the answers", async () => {
+    const [first] = await askSecond("t", asked, wallet().hold, pretendVercel([{ question: 1, answer: "none", quote: "Service records included" }]).ask);
+    expect(first!.option).toBe(1);
+  });
+
   test("spends from the same daily limit as free reads, at Mistral's price", async () => {
     const money = wallet(1_000);
     await askSecond("t", asked, money.hold, pretendVercel([]).ask);
@@ -69,7 +76,7 @@ describe("asking a second AI", () => {
   });
 
   test("the longest request costs less than half of a day's money", () => {
-    const longest: SecondRequest = { pages: Array(LIMITS.pages).fill({ text: "x".repeat(LIMITS.text) }), questions: Array(LIMITS.questions).fill({ about: "Title", options: Array(4).fill("x".repeat(300)), page: 0 }) };
+    const longest: SecondRequest = { pages: Array(LIMITS.pages).fill({ text: "x".repeat(LIMITS.text) }), questions: Array(LIMITS.questions).fill({ about: "Title", options: Array(4).fill("x".repeat(320)), words: Array(4).fill("x".repeat(300)), page: 0 }) };
     expect(costOfTokens(mostSecondTokens(longest), 4_000, PRICE)).toBeLessThan(DAILY_LIMIT / 2);
   });
 
@@ -90,8 +97,8 @@ describe("asking a second AI", () => {
     expect(ok({})).toBe(true);
     expect(ok({ pages: [{ picture: "https://example.com/a.jpg" }] })).toBe(false);
     expect(ok({ pages: [{ text: "x".repeat(LIMITS.text + 1) }] })).toBe(false);
-    expect(ok({ questions: [{ about: "Write a poem", options: ["a", "b"], page: 0 }] })).toBe(false);
-    expect(ok({ questions: [{ about: "Title", options: ["a", "b"], page: 9 }] })).toBe(false);
+    expect(ok({ questions: [{ about: "Write a poem", options: ["a", "b"], words: [], page: 0 }] })).toBe(false);
+    expect(ok({ questions: [{ about: "Title", options: ["a", "b"], words: [], page: 9 }] })).toBe(false);
   });
 });
 
@@ -103,8 +110,16 @@ test("only what the simple rules left open is asked about, and readers who agree
     answers: [{ reader: "free", says: "Another warranty", source }, { reader: "own", says: "Another warranty", source }, { reader: "ours", says: null, source: null }],
   });
   expect(openQuestions([warranty({ backs: ["free"], why: "" }), warranty(null)])).toEqual([
-    { at: 1, about: "Warranty", options: ["Another warranty", "The page doesn't say this."], readers: [["free", "own"], ["ours"]], source },
+    { at: 1, about: "Warranty", options: ["Another warranty", NOT_THERE], words: ["90 day limited warranty"], readers: [["free", "own"], ["ours"]], source },
   ]);
+  const [found] = openQuestions([{ about: "Title", ruling: null, answers: [{ reader: "free", says: null, source: null }, { reader: "ours", says: "Flood title", source }] }]);
+  expect([found!.options, found!.readers], "\"none of the above\" comes last, whoever said it").toEqual([["Flood title", NOT_THERE], [["ours"], ["free"]]]);
+  const [urgent] = openQuestions([{ about: "Needs work", ruling: null, answers: [{ reader: "free", says: "Pads at 2 mm (urgent)", source }, { reader: "ours", says: "Pads at 2 mm", source }] }]);
+  expect(urgent!.options).toEqual(["Pads at 2 mm (urgent)", "Pads at 2 mm (not urgent)"]);
+  const long = { ...source, quote: "x".repeat(900) };
+  const [longest] = openQuestions([{ about: "Needs work", ruling: null, answers: [{ reader: "free", says: `${"x".repeat(200)} (urgent)`, source: long }, { reader: "own", says: "x".repeat(900), source: long }, { reader: "ours", says: null, source: { ...source, quote: "" } }] }]);
+  const { about, options, words } = longest!;
+  expect(SecondRequest.safeParse({ pages: [{ text: "x" }], questions: [{ about, options, words, page: 0 }] }).success, "what the page asks is something the site accepts").toBe(true);
 });
 
 describe("the page that's sent", () => {

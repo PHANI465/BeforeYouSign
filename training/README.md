@@ -118,9 +118,39 @@ The site uses simple rules, without an AI, to check which answer the file's own 
 | Mileage | 8 | 50% | 100% |
 | Title | 29 | 45% | 100% |
 | Accidents | 15 | 60% | 89% |
-| Needs work | 109 | 32% | 97% |
-| **All** | **274** | **57%** | **98.7%** |
+| Needs work | 96 | 32% | 97% |
+| **All** | **261** | **58%** | **98.7%** |
 
 The rest are left open for the person to look at. On the 84 everyday lines above, the rules settled 33 of the 40 bad titles correctly and none wrongly. One of the 44 harmless lines fooled them: "The brand of tire is Michelin, salvaged spare from old car".
 
 These papers are made up, and the site's own readers make other mistakes. In the sample cars, the few differences between GPT-5.2 and our reader were all ones that the rules had to leave open.
+
+## Asking one more AI
+
+What the rules leave open can go to Mistral (`src/files/second.ts`), if the person presses the button. `second.mts` asks it about disagreements whose right answers are known. I changed the questions four times while looking at 69 papers, then asked about 58 fresh disagreements once:
+
+| Fresh disagreements | Asked | Right | Couldn't tell | Wrong |
+| --- | --- | --- | --- | --- |
+| Title | 16 | 16 | 0 | 0 |
+| Needs work | 10 | 10 | 0 | 0 |
+| Warranty | 14 | 13 | 1 | 0 |
+| Accidents | 12 | 11 | 0 | 1 |
+| Mileage | 6 | 3 | 0 | 3 |
+| **All** | **58** | **53** | **1** | **4** |
+
+In 8 of these the page doesn't say how bad the damage was, so "can't tell" was the right answer, and it gave it each time. Before asking, I left out 6 papers whose known answer was itself unclear.
+
+How it got there, on the 69 papers I was looking at:
+
+| Round | What changed | Asked | Right | Couldn't tell | Wrong |
+| --- | --- | --- | --- | --- | --- |
+| 1 | The first version. The free credit allows about five requests a minute, so many were turned away. | 42 | 21 | 8 | 13 |
+| 2 | Clearer questions, such as what counts as urgent | 76 | 62 | 3 | 11 |
+| 3 | The quote comes first and the answer last, and "none of the above" is always the last choice | 76 | 62 | 2 | 12 |
+| 4 | It sees the words that the readers pointed to. One request was turned away. | 71 | 62 | 1 | 8 |
+
+Round 4 got every title right. But in the one photo, where nobody can check the words, it repeated a wrong number I had planted instead of reading the photo. So it gets no hints for photos, and it then got all three questions about that photo right. The repair question was also made clearer after round 4.
+
+The mileage question was made clearer after this test, because it didn't take a plain "19937" next to a date as a reading. On the 15 mileage questions from both sets, it went from 10 right to 13. Those aren't fresh, so the table keeps the older numbers. The two it still gets wrong are new cars with 6 and 12 miles.
+
+All of this cost $0.37. A request with five pages costs about half a cent.
