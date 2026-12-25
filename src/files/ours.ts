@@ -1,6 +1,6 @@
 import { checkFacts } from "./check.ts";
 import type { CheckedFacts } from "./facts.ts";
-import { factsFrom, isSure, type MarkedPage } from "./marks.ts";
+import { factsFrom, isSure, type MarkedPage, passedOver } from "./marks.ts";
 import { FileProblem, isPicture, type OpenedFile } from "./open.ts";
 import { chancesOf, joinPieces, type Labels, parts, placesOf, sortLabels } from "./pieces.ts";
 
@@ -99,5 +99,6 @@ export async function readWithOurs(reader: Reader, files: OpenedFile[], onPage?:
     const skipped = files[at]!.pages.flatMap((_, page) => (isPicture(files[at]!, page) ? [page + 1] : []));
     if (!said.problem && skipped.length > 0) said.problem = `${skipped.length === 1 ? `Page ${skipped[0]} is a picture` : `Pages ${skipped.join(", ")} are pictures`}. Our own reader can only read pages that hold text.`;
   });
-  return checkFacts(facts, files);
+  const lines = marked.flatMap(({ file, page, text, marks }) => passedOver(text, marks).map((quote) => ({ file, page, quote, proof: "found" as const })));
+  return { ...checkFacts(facts, files), ...(lines.length > 0 && { passedOver: lines }) };
 }

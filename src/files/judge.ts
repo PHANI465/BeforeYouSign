@@ -294,6 +294,17 @@ export function judge(facts: CheckedFacts, report: Pick<CarReport, "car" | "mile
     add({ level: "ask", points: POINTS.title.other, title: "The title has another note on it", why: "It isn't one of the common ones, so ask your state's motor vehicle office what it means.", sources: otherTitles, ask: "What does the note on the title mean?" });
   }
 
+  if (facts.passedOver) {
+    add({
+      level: "ask",
+      points: 0,
+      title: "These words may say the title is bad",
+      why: "Our own reader wasn't sure what they mean, so nothing was taken off the score. Read them yourself before you trust it.",
+      sources: facts.passedOver,
+      ask: "Has this car ever had a salvage, rebuilt, flood, junk or lemon title?",
+    });
+  }
+
   // Accidents, and what the seller says about them and the title
   const accidents = usable(facts.accidents).map((accident) => (soundsSevere(accident.quote) ? { ...accident, severity: "severe" as const } : accident));
   if (accidents.length > 0) {

@@ -17,7 +17,7 @@ export interface Difference {
   answers: { reader: ReaderId; says: string | null; source: Source | null }[];
 }
 
-type Item<Key extends Exclude<keyof CheckedFacts, "files">> = CheckedFacts[Key][number];
+type Item<Key extends Exclude<keyof CheckedFacts, "files" | "passedOver">> = CheckedFacts[Key][number];
 interface Rule<T> {
   about: string;
   /** Whether two readers mean the same thing on the page. */
@@ -41,7 +41,7 @@ const TITLES = { clean: "Clean title", salvage: "Salvage title", rebuilt: "Rebui
 const WARRANTIES = { "as is": "Sold as is", "dealer warranty": "Dealer warranty", "factory warranty": "Factory warranty", "service contract": "Service contract", other: "Another warranty" };
 
 /** The facts that can change the answer. Every repair and every line of an ad would bury them, so those are left out. */
-const RULES: { [Key in Exclude<keyof CheckedFacts, "files">]?: Rule<Item<Key>> } = {
+const RULES: { [Key in Exclude<keyof CheckedFacts, "files" | "passedOver">]?: Rule<Item<Key>> } = {
   vins: { about: "VIN", same: (a, b) => cleanVin(a) === cleanVin(b), say: ({ vin }) => vin },
   titles: { about: "Title", same: (a, b) => a.kind === b.kind, say: ({ kind }) => TITLES[kind] },
   accidents: {
@@ -68,7 +68,7 @@ export function differences(readings: Reading[]): { differences: Difference[]; u
   const found: Difference[] = [];
   let unseen = 0;
   if (readings.length < 2) return { differences: found, unseen };
-  for (const [key, rule] of Object.entries(RULES) as [Exclude<keyof CheckedFacts, "files">, Rule<Source>][]) {
+  for (const [key, rule] of Object.entries(RULES) as [Exclude<keyof CheckedFacts, "files" | "passedOver">, Rule<Source>][]) {
     const groups: Map<ReaderId, Source>[] = [];
     for (const { reader, facts } of readings) {
       for (const item of facts[key] as Source[]) {
