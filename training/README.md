@@ -65,6 +65,24 @@ The titles that `taught` and `final` missed were nearly all two official phrases
 
 The site also has a safety net, since a small model will always miss some. If a line says something like "rebuilt title, drives great" and the model found no title or accident in it, the page shows that line and asks the person to read it (`passedOver` in `src/files/marks.ts`). `final` missed 183 bad titles on the test papers, and the net pointed at every one, though it was written knowing which words those were. On 20 new lines written afterwards, it caught all 10 bad titles and pointed at 2 of the 10 harmless ones. Because it can point at a line that means nothing, it never changes the score.
 
+## The one on the site
+
+`site` finished on 2026-12-25. Compared with `final`:
+
+| | Final | Site |
+| --- | --- | --- |
+| Official title names in made-up titles and histories, missed or misnamed | 25 of 220 | 1 of 220* |
+| Real complaints from 2026, right part of the car | 91.5% | 91.6% |
+| Real bulletins from 2026 | 76.9% | 77.4% |
+| Real recalls from 2026 | 92.4% | 92.8% |
+| Bad titles in 40 everyday lines, such as "This truck has a rebuilt title" | 12 | 10 |
+
+\* It was taught those names, so this shows that it learned them, not that it can guess new ones. Only the real texts and the everyday lines are new to both.
+
+The everyday lines show its weak spot: it reads forms well and loose sentences badly. With the safety net, the page tells the person about 36 of those 40 lines, and about 1 of 44 harmless ones. The net was adjusted on 30 of the 40.
+
+Trying it on the sample cars also turned up a flaw in the site. The model was certain of a crash but unsure whether its last sentence belonged to it, and the site dropped the whole crash. Now it keeps the part that's certain (`sureCore` in `src/files/pieces.ts`). On 351 of the test papers, read by `final`, that kept 8 more facts, and all 8 were right. The scores in the first table don't include it.
+
 ## Running it
 
 The heavy work runs on Kaggle's computers, in private. Sign in once with `uvx kaggle auth login`, then:

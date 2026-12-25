@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { chancesOf, joinPieces, parts, type Place, placesOf, sortLabels } from "../src/files/pieces.ts";
+import { chancesOf, joinPieces, parts, type Place, placesOf, sortLabels, sureCore } from "../src/files/pieces.ts";
 
 const names = ["nothing", "B-vins", "I-vins", "B-mileage", "I-mileage", "B-accidents:minor", "I-accidents:minor", "B-accidents:severe", "I-accidents:severe", "B-claims:title", "I-claims:title", "kind:title"];
 const labels = sortLabels(names);
@@ -48,6 +48,16 @@ test("the pieces of one accident decide its kind together, instead of making thr
 test("a fact is as sure as its pieces are together", () => {
   const [mark] = joinPieces(text, places, [chance({ nothing: 1 }), chance({ "B-vins": 0.8, nothing: 0.2 }), chance({ "I-vins": 0.6, nothing: 0.4 }), chance({ nothing: 1 })], labels);
   expect(mark!.sure).toBeCloseTo(0.7);
+});
+
+test("a doubtful end doesn't hide the part of a fact that's certain", () => {
+  const core = (label: string, sure: number[]) => sureCore({ label, start: 0, end: 13, pieces: sure.map((value, i) => ({ start: places[i + 1]![0], end: places[i + 1]![1], sure: value })) }, 0.9);
+  expect(core("accidents:severe", [1, 0.99, 0.5])).toEqual({ label: "accidents:severe", start: 0, end: 7 });
+  expect(core("accidents:severe", [0.3, 1, 1])).toEqual({ label: "accidents:severe", start: 3, end: 13 });
+  // One sure piece isn't enough, and neither are two with a doubtful one between them.
+  expect(core("accidents:severe", [1, 0.5, 0.5])).toBeNull();
+  expect(core("accidents:severe", [1, 0.1, 1])).toBeNull();
+  expect(core("vins", [1, 1, 0.5])).toBeNull();
 });
 
 test("scores become chances", () => {

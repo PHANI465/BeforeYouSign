@@ -3,5 +3,6 @@
   "config.json": "24530e16eeaef5415fda93b1d0671e69db7edea975f2f462036ea41f220fc916",
   "tokenizer.json": "c7a995f78d60cc3c253902f4b5becfe2f9d0b44f78e6e2f81a343a0cb71789e6",
   "tokenizer_config.json": "fb54f027372062b2ca52282efb04d178a8b57167a00cd8f4e816515823a2c016",
-  "model.onnx": "28e81c5f50190629ff4c8eaa5ceba9065c57ac98625232a8faa2bf7cc0f752a2"
+  "model.onnx": "2edfb0c9f4d4e83990ada4efc6491064cc358d9faadb8087a2112ccd0dc438d8",
+  "LICENSE.txt": "707faeee0e1d0e0f60f07801e8df02fc513393096266b70fa23266d77b011729"
 }
