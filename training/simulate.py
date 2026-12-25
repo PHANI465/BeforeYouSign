@@ -1,6 +1,6 @@
 """Makes used-car documents with the answers marked, for teaching a model to read the real thing.
 
-    python training/simulate.py <how many> <output.jsonl> [--seed 1] [--real real.jsonl]
+    python training/simulate.py <how many> <output.jsonl> [--seed 1] [--real real.jsonl] [--all]
 
 Each document is about one made-up car whose history is decided first, so the papers agree with each other the way real
 ones do. Every fact is marked by where its words start and end.
@@ -13,7 +13,9 @@ loans, what a word means, phone numbers, and ordinary sentences from US federal 
 With --real, some of the problems are described in owners' own words, from the file collect.py makes.
 
 The "check" pile uses wordings and layouts that the "train" pile never does, so it shows whether a model learned to read.
-The final test comes from the first version of this file (see kaggle.py), and nothing here may use its held-back wordings.
+With --all, the "train" pile gets those too. That's for the model the site will use, once every choice has been made.
+The final test comes from the first version of this file (see kaggle.py), and nothing here may use its held-back wordings
+or layouts.
 The people, shops and VINs are made up.
 """
 
@@ -43,6 +45,10 @@ NAMES = ["J. Ortiz", "Dana Reed", "M. Chen", "Sam Patel", "Lee Novak", "R. Hughe
 SOURCES = ["Service facility", "Title office", "Inspection station", "State agency", "Auto auction", "Police report", "Insurance company", "Dealer inventory", "Damage report", "Motor vehicle dept.", "Leasing company"]
 MONTHS = "January February March April May June July August September October November December".split()
 
+
+
+# How the final test lays out its papers.
+HELD_BACK_LAYOUT = re.compile(r"^\*\*\* \S.* \*\*\*$|^FOR SALE  |customer states noise\. Tech: |^  Result: |^  Notes: |^Purchase Agreement$|^Meeting notes$", re.M)
 
 
 def read_parts():
@@ -143,9 +149,9 @@ class Page:
 class Hand:
     """How one document is written: its dates, numbers and habits stay the same all the way through."""
 
-    def __init__(self, rng, pile, real, ordinary):
-        self.rng, self.pile, self.real = rng, pile, real
-        self.ordinary = [line for at, line in enumerate(ordinary) if (at % 7 == 0) == (pile == "check")]
+    def __init__(self, rng, pile, real, ordinary, everything=False):
+        self.rng, self.pile, self.real, self.everything = rng, pile, real, everything and pile == "train"
+        self.ordinary = [line for at, line in enumerate(ordinary) if self.everything or (at % 7 == 0) == (pile == "check")]
         self.dates = self.option(9)
         self.miles_style, self.bare = rng.randrange(5), rng.random() < 0.5
         self.gap = self.pick(["  ", " ", "   ", " | ", " - ", "\t", ", ", "    ", " / "])
@@ -157,11 +163,11 @@ class Hand:
         """One of several layouts. The last one is only for the check pile, which uses it half the time."""
         if self.pile == "check" and self.rng.random() < 0.5:
             return count - 1
-        return self.rng.randrange(count - 1)
+        return self.rng.randrange(count if self.everything else count - 1)
 
     def pick(self, words):
         """The last seventh of every list is only for the check pile, which uses it half the time."""
-        if len(words) < 6:
+        if len(words) < 6 or self.everything:
             return self.rng.choice(words)
         kept = max(1, len(words) // 7)
         if self.pile == "check" and self.rng.random() < 0.5:
@@ -488,7 +494,7 @@ def listing(hand, car, page):
     things = claims + [miles] * (rng.random() < 0.85) + rng.sample(FILLER, rng.randint(0, 6)) + [hand.aside() for _ in range(rng.choice([0, 0, 0, 1, 2]))]
     rng.shuffle(things)
     layout = hand.option(5)
-    first = {0: [[f"{name(car)}{rng.choice([' - ', ', ', ' '])}", price]], 1: [[name(car)], [f"{rng.choice(['Price', 'Asking', 'Price: ', 'PRICE'])}{hand.colon}", price]], 2: [[f"{rng.choice(['Selling my ', 'For sale: ', 'FS: ', 'Up for sale is my '])}{name(car)}."]], 3: [[price, hand.gap, name(car)]], 4: [[f"FOR SALE  {name(car).upper()}"]]}[layout]
+    first = {0: [[f"{name(car)}{rng.choice([' - ', ', ', ' '])}", price]], 1: [[name(car)], [f"{rng.choice(['Price', 'Asking', 'Price: ', 'PRICE'])}{hand.colon}", price]], 2: [[f"{rng.choice(['Selling my ', 'For sale: ', 'FS: ', 'Up for sale is my '])}{name(car)}."]], 3: [[price, hand.gap, name(car)]], 4: [[f"{name(car).upper()} for sale by owner"]]}[layout]
     for line in first:
         page(*line)
     join = hand.pick([". ", ", ", "\n", "! ", ".\n", " - ", "; ", "\n* ", " / "])
@@ -543,7 +549,7 @@ def title(hand, car, page):
     page(rng.choice([f"STATE OF {STATES[state].upper()}", STATES[state], f"{STATES[state].upper()} DEPARTMENT OF MOTOR VEHICLES", f"{STATES[state]} Motor Vehicle Division"]))
     page(hand.pick(["CERTIFICATE OF TITLE", "Certificate of Title to a Motor Vehicle", "VEHICLE TITLE", "TITLE CERTIFICATE", "Motor vehicle title", "CERTIFICATE OF TITLE FOR A VEHICLE", "Title"]))
     lines = [[rng.choice(["", "VIN ", "VEHICLE ID NUMBER ", "IDENTIFICATION NO. ", "VIN: "]), hand.vin(car), f"{hand.gap}{car['year']}{hand.gap}{car['make'].upper()}{hand.gap}{car['model'].upper()}"],
-             [rng.choice(["ODOMETER ", "MILEAGE ", "ODOMETER READING ", "ODOMETER: ", "Odometer "]), hand.miles(car["miles"], date), rng.choice(["", "", " ACTUAL", " A"])], [rng.choice(["ISSUED ", "DATE OF ISSUE ", "TITLE DATE ", "ISSUE DATE: ", "Date issued "]), hand.date(date)], rng.choice([[mark], ["*** ", mark, " ***"], ["Remarks  ", mark], [mark]]),
+             [rng.choice(["ODOMETER ", "MILEAGE ", "ODOMETER READING ", "ODOMETER: ", "Odometer "]), hand.miles(car["miles"], date), rng.choice(["", "", " ACTUAL", " A"])], [rng.choice(["ISSUED ", "DATE OF ISSUE ", "TITLE DATE ", "ISSUE DATE: ", "Date issued "]), hand.date(date)], rng.choice([[mark], ["-- ", mark, " --"], ["Remarks  ", mark], [mark]]),
              [f"{rng.choice(['OWNER', 'NAME OF OWNER', 'REGISTERED OWNER'])} {rng.choice(NAMES).upper()}"], [f"{rng.choice(['CONTROL NO.', 'TITLE NO.', 'DOCUMENT'])} {rng.randint(10**7, 10**9)}"]]
     if kind != "lien":
         lines.append([rng.choice(["LIENHOLDER: NONE", f"FIRST LIEN: {rng.choice(BANKS)}   RELEASED {rng.randint(1, 12):02}/02/2019", "NO LIENS RECORDED", "LIEN: NONE", f"LIEN RELEASED BY {rng.choice(BANKS).upper()}"])])
@@ -603,7 +609,7 @@ def looks(hand, text, facts, photo):
     return text
 
 
-def make(number, seed, real, ordinary):
+def make(number, seed, real, ordinary, everything=False):
     rng = random.Random(f"{seed}-{number}")
     pile = "check" if number % 12 == 1 else "train"
     car = history(rng)
@@ -611,9 +617,9 @@ def make(number, seed, real, ordinary):
         car = history(rng)
     kind = rng.choices(list(MAKERS), SHARE)[0]
     while True:
-        page, hand = Page(), Hand(rng, pile, real[pile], ordinary)
+        page, hand = Page(), Hand(rng, pile, real[pile], ordinary, everything)
         MAKERS[kind](hand, car, page)
-        if not any(HELD_BACK.search(page.text[fact["start"]:fact["end"]]) for fact in page.facts):
+        if not HELD_BACK_LAYOUT.search(page.text) and not any(HELD_BACK.search(page.text[fact["start"]:fact["end"]]) for fact in page.facts):
             break
     photo = rng.random() < 0.2
     facts = sorted(page.facts, key=lambda fact: fact["start"])
@@ -638,9 +644,10 @@ if __name__ == "__main__":
     parser.add_argument("out")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--real")
+    parser.add_argument("--all", action="store_true")
     options = parser.parse_args()
     real = own_words(options.real)
     ordinary = (pathlib.Path(__file__).parent / "ordinary.txt").read_text(encoding="utf-8").splitlines()
     with open(options.out, "w", encoding="utf-8", newline="\n") as file:
         for number in range(options.count):
-            file.write(json.dumps(make(number, options.seed, real, ordinary), ensure_ascii=False) + "\n")
+            file.write(json.dumps(make(number, options.seed, real, ordinary, options.all), ensure_ascii=False) + "\n")

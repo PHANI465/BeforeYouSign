@@ -2,6 +2,8 @@
 
     python train.py small      # 32 million numbers, small enough for a phone to download
     python train.py bigger     # 150 million
+    python train.py taught     # the small one again, which also learns to answer as the bigger one does
+    python train.py final      # the same, with the check papers' wordings too: this is the one for the site
     add "quick" for a few minutes' trial run on little data
 
 It's meant to run on Kaggle; see kaggle.py. The model gives every word piece a label, so it can only point at words that
@@ -27,6 +29,7 @@ BASES = {
     "small": ("jhu-clsp/ettin-encoder-32m", "1b8ba06455dd44f80fc9c1ca9e22806157a57379", 1e-4),
     "bigger": ("jhu-clsp/ettin-encoder-150m", "45d08642849e5c5701b162671ac811b7654bfd9f", 5e-5),
 }
+BASES["taught"] = BASES["final"] = BASES["small"]
 PARTS = ["brakes", "engine", "transmission", "electrical", "steering", "suspension", "airbags", "fuel", "body", "lights", "tires", "other"]
 KINDS = ["history report", "inspection", "repair record", "title", "listing", "sale terms", "not about a car"]
 FIELDS = [
@@ -165,6 +168,14 @@ def trim(text, start, end):
     return start, end
 
 
+def trained(name):
+    """A model that an earlier run saved, with its way of cutting up words."""
+    folder = next(pathlib.Path("/kaggle/input").rglob(f"model-{name}"))
+    config = AutoConfig.from_pretrained(folder)
+    config.reference_compile = False
+    return AutoModelForTokenClassification.from_pretrained(folder, config=config, attn_implementation="sdpa").to("cuda").eval(), AutoTokenizer.from_pretrained(folder)
+
+
 def read(model, tokenizer, texts, budget=24_000):
     """For each text: the label of the whole, by group, and the facts found."""
     places = [(at, start, end) for at, text in enumerate(texts) for start, end in split(tokenizer, text)]
@@ -211,6 +222,17 @@ def score_papers(papers, answers, floor=0.0):
     share = lambda part, of: round(100 * part / of, 1) if of else None
     table = {field: {"found": share(c["found"], c["facts"]), "correct": share(c["correct"], c["answers"]), "found roughly": share(c["found roughly"], c["facts"]), "correct roughly": share(c["correct roughly"], c["answers"]), "facts": c["facts"]} for field, c in sorted(counts.items())}
     return {"facts": table, "papers with no mistake": share(whole, len(papers)), "right kind of paper": share(sum(a["kind"] == p["kind"] for a, p in zip(answers, papers)), len(papers))}
+
+
+def far_from(scores, better, labels, mask):
+    """How far the answers are from the better model's. How sure it was of every other label is worth learning too.
+
+    Where it's known to be wrong, it teaches nothing.
+    """
+    soft = 2.0  # Evens out its answers a little, so that its second and third choices count as well.
+    apart = torch.nn.functional.kl_div((scores / soft).log_softmax(-1), (better / soft).softmax(-1), reduction="none").sum(-1) * soft**2
+    trusted = mask & ((labels == -100) | (better.argmax(-1) == labels))
+    return apart[:, 0].mean() + apart[:, 1:][trusted[:, 1:]].mean()
 
 
 def best_floor(papers, answers):
@@ -316,13 +338,15 @@ def main(size, quick):
     rng = random.Random(1)
     out = pathlib.Path("/kaggle/working")
     real_file = next(pathlib.Path("/kaggle/input").rglob("real.jsonl"))
-    subprocess.run([sys.executable, "simulate.py", "3000" if quick else "120000", "/tmp/made.jsonl", "--real", str(real_file)], check=True)
+    taught, final = size in ("taught", "final"), size == "final"
+    subprocess.run([sys.executable, "simulate.py", "3000" if quick else "240000" if taught else "120000", "/tmp/made.jsonl", "--real", str(real_file), *(["--all"] if final else [])], check=True)
     papers = collections.defaultdict(list)
     for line in open("/tmp/made.jsonl", encoding="utf-8"):
         paper = json.loads(line)
         papers[paper["pile"]].append(paper)
     # The test papers come from the first version of simulate.py, whose layouts and wordings the new one never uses.
     papers["test"] = [json.loads(line) for line in open(next(pathlib.Path("/kaggle/input").rglob("test.jsonl")), encoding="utf-8")][: 300 if quick else None]
+    del papers["check"][10_000:]
     # As much real text about each part as there is, up to a limit, so that no part crowds out the rest.
     real = {pile: collections.defaultdict(list) for pile in ("train", "check", "test")}
     for line in open(real_file, encoding="utf-8"):
@@ -337,10 +361,12 @@ def main(size, quick):
     config = AutoConfig.from_pretrained(base, revision=revision, classifier_dropout=0.1, num_labels=len(LABELS), id2label=dict(enumerate(LABELS)), label2id=NUMBER)
     config.reference_compile = False
     model = AutoModelForTokenClassification.from_pretrained(base, revision=revision, config=config, attn_implementation="sdpa").to("cuda")
+    if taught:
+        teacher, _ = trained("bigger")
     print(f"{sum(p.numel() for p in model.parameters()):,} numbers to learn, {len(LABELS)} labels", flush=True)
 
     lessons = [lesson(tokenizer, entry) for entry in [*(part for paper in papers["train"] for part in in_parts(tokenizer, paper)), *real["train"]]]
-    rounds = 1 if quick else 3
+    rounds = 1 if quick else 4 if taught else 3
     groups = [group for _ in range(rounds) for group in batches(lessons, 12_000, rng)]
     plain = [p for name, p in model.named_parameters() if p.ndim < 2]
     learner = torch.optim.AdamW([{"params": [p for p in model.parameters() if p.ndim >= 2], "weight_decay": 0.01}, {"params": plain, "weight_decay": 0}], lr=speed)
@@ -363,6 +389,9 @@ def main(size, quick):
         # Hides some of the words, so that it learns to use the rest of the page too and not just phrases it knows.
         hidden = (torch.rand(ids.shape, device="cuda") < rng.choice([0, 0.05, 0.15])) & mask
         hidden[:, 0] = False
+        if taught:
+            with torch.inference_mode(), torch.autocast("cuda", torch.float16):  # The teacher sees the whole page.
+                better = teacher(input_ids=ids, attention_mask=mask.long()).logits.float()
         ids = ids.masked_fill(hidden, tokenizer.mask_token_id)
         with torch.autocast("cuda", torch.float16):
             scores = model(input_ids=ids, attention_mask=mask.long()).logits.float()
@@ -370,6 +399,8 @@ def main(size, quick):
             loss = miss(scores[:, 0], labels[:, 0])
             if (labels[:, 1:] != -100).any():
                 loss = loss + miss(scores[:, 1:].reshape(-1, len(LABELS)), labels[:, 1:].reshape(-1))
+            if taught:
+                loss = loss + far_from(scores, better.clone(), labels, mask)
         scaler.scale(loss).backward()
         scaler.unscale_(learner)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -392,7 +423,8 @@ def main(size, quick):
     tokenizer.save_pretrained(folder)
 
     _, chosen, answers = look("check")
-    floor = results["floor"] = best_floor(chosen, answers)
+    # The final model has met the check papers' wordings, so they can't choose anything for it. All the others chose 0.9.
+    floor = results["floor"] = 0.9 if final else best_floor(chosen, answers)
     results["check"], results["test"] = look("check", floor=floor)[0], look("test", floor=floor)[0]
     for photo in (True, False):
         chosen = [p for p in papers["test"] if p["photo"] == photo]

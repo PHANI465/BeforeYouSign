@@ -4,6 +4,9 @@
     python training/kaggle.py <your Kaggle name> test
     python training/kaggle.py <your Kaggle name> small
     python training/kaggle.py <your Kaggle name> bigger
+    python training/kaggle.py <your Kaggle name> taught
+    python training/kaggle.py <your Kaggle name> final
+    python training/kaggle.py <your Kaggle name> marks
 
 Sign in first with: uvx kaggle auth login. Each run reads what the ones above it saved.
 """
@@ -22,6 +25,9 @@ RUNS = {
     "test": {"files": ["make_test.py"], "command": "make_test.py", "gpu": False, "reads": ["collect"]},
     "small": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py small", "gpu": True, "reads": ["collect", "test"]},
     "bigger": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py bigger", "gpu": True, "reads": ["collect", "test"]},
+    "taught": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py taught", "gpu": True, "reads": ["collect", "test", "bigger"]},
+    "final": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "samples.json"], "command": "train.py final", "gpu": True, "reads": ["collect", "test", "bigger"]},
+    "marks": {"files": ["simulate.py", "ordinary.txt", "parts.txt", "train.py", "marks.py"], "command": "marks.py small bigger", "gpu": True, "reads": ["collect", "test", "small", "bigger"]},
 }
 
 
