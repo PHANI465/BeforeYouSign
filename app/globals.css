@@ -725,6 +725,10 @@ a.secondary {
   margin: 0;
 }
 
+.ruling {
+  margin: 0.8rem 0 0;
+}
+
 .files-hint {
   margin-top: 0.9rem;
 }

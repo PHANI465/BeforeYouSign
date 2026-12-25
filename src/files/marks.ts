@@ -48,7 +48,7 @@ export function readNumber(words: string): number | null {
 
 const LATER = /\b(?:not|isn't|no) (?:urgent|critical|an emergency|a safety|rush|hurry)|\bnon-?urgent|\bcan wait|\blow priority|\b(?:ok|okay|fine|safe) (?:for now|to drive)|\bcosmetic only|\bdoes not affect safety/i;
 const RIGHT_NOW =
-  /\bunsafe|\bnot (?:be )?(?:safe|driven|drivable|roadworthy)|\b(?:do not|don't|stop) driv|\bimmediate|\bright (?:away|now)|\bat once|\bas soon as possible|\basap\b|\burgent|\bcritical|\bdangerous|\bsafety (?:risk|item|hazard)|\bbefore (?:it is |it's |any |regular )*(?:driv|use\b)|\b(?:repair|replace|fix) (?:it )?now\b/i;
+  /\bunsafe|\bnot (?:be )?(?:safe|driven|drivable|roadworthy)|\b(?:do not|don't|stop) driv|\bimmediate|\bright (?:away|now)|\bat once|\bas soon as possible|\basap\b|\burgent|\bcritical|\bdangerous|\bsafety (?:risk|item|hazard)|\bbefore (?:it is |it's |any |regular )*(?:driv|use\b)|\b(?:repair|replace|fix) (?:it )?(?:now|today)\b/i;
 
 /** Whether the words themselves say how soon to fix it. If they don't, that's null, and it's up to the model. */
 export function saysUrgent(words: string): boolean | null {
@@ -71,7 +71,9 @@ const BRANDS: [TitleKind, RegExp][] = [
   ["other", /\b(?:taxi|police|rental|fleet|gr[ae]y market|replica|theft|exported)\b/i],
 ];
 
-const brandsIn = (words: string) => BRANDS.filter(([, name]) => name.test(words)).map(([kind]) => kind);
+/** The brands that some words name, and the words that name them. */
+export const brandsNamed = (words: string) => BRANDS.flatMap(([kind, name]) => (name.test(words) ? [{ kind, words: name.exec(words)![0] }] : []));
+const brandsIn = (words: string) => brandsNamed(words).map(({ kind }) => kind);
 
 /** Whether the model is sure enough of a mark. A bad title is the costliest thing to miss, so a brand's official name counts as proof too. */
 export function isSure({ label, sure }: { label: string; sure: number }, words: string, floor: number): boolean {
@@ -93,6 +95,9 @@ const SAYS_BAD = [
 const SAYS_NOT =
   /\b(?:no|none|never|without|free of|clear of|if|whether|when|may (?:be|have|not|lower|affect)|might|could|should|must|means?|include[sd]?|definitions?|glossary|warning|unless|check(?:ed)?|buyers|dealers|we buy|does|did)\b|\b(?:not|isn't|wasn't|hasn't) (?:a |an |been |have |reported |branded |considered |any )*(?:salvage|rebuilt|junk|flood|lemon|total|brand|non)|\b0 total|\ban? \w+ (?:title|vehicle|car|brand) (?:can|stays|is)\b|^\W*(?:total loss|salvage|rebuilt|junk|flood|lemon|branded)[\w ]*: (?:the|an?)\b|[\[(] ?[\])]|\?/i;
 
+/** Whether a line talks about the car's own title. "Rebuilt engine, clean title" doesn't say the title is rebuilt. */
+export const saysBadTitle = (line: string) => SAYS_BAD.some((words) => words.test(line)) && !SAYS_NOT.test(line);
+
 /** Lines that seem to say the car has a bad title, where the model found nothing. A person should read them, but they aren't facts. */
 export function passedOver(text: string, marks: Mark[]): string[] {
   // A total loss can also be listed with the accidents.
@@ -101,7 +106,7 @@ export function passedOver(text: string, marks: Mark[]): string[] {
   let start = 0;
   for (const line of text.split("\n")) {
     const end = start + line.length;
-    if (line.length <= 400 && SAYS_BAD.some((words) => words.test(line)) && !SAYS_NOT.test(line) && !told.some((mark) => mark.start < end && start < mark.end)) lines.push(line.replace(/\s+/g, " ").trim());
+    if (line.length <= 400 && saysBadTitle(line) && !told.some((mark) => mark.start < end && start < mark.end)) lines.push(line.replace(/\s+/g, " ").trim());
     start = end + 1;
   }
   return [...new Set(lines)];

@@ -105,3 +105,22 @@ python training/kaggle.py <your Kaggle name> site
 ## What's missing
 
 There are no real history reports, titles or repair bills here. Companies such as Carfax own their reports, and no open collection was found. Until people share some, nobody can say how well a model trained on this reads real papers.
+
+## When two readers disagree
+
+The site uses simple rules, without an AI, to check which answer the file's own words back (`src/files/settle.ts`). To test them, `settle.mts` lets two models disagree on test papers whose right answers are known. I wrote the rules while looking at half of the papers, then tried them on the other half:
+
+| Small against bigger model, other half | Differences | Settled | Settled correctly |
+| --- | --- | --- | --- |
+| Owners | 59 | 98% | 100% |
+| Price | 7 | 100% | 100% |
+| Warranty | 47 | 64% | 100% |
+| Mileage | 8 | 50% | 100% |
+| Title | 29 | 45% | 100% |
+| Accidents | 15 | 60% | 89% |
+| Needs work | 109 | 32% | 97% |
+| **All** | **274** | **57%** | **98.7%** |
+
+The rest are left open for the person to look at. On the 84 everyday lines above, the rules settled 33 of the 40 bad titles correctly and none wrongly. One of the 44 harmless lines fooled them: "The brand of tire is Michelin, salvaged spare from old car".
+
+These papers are made up, and the site's own readers make other mistakes. In the sample cars, the few differences between GPT-5.2 and our reader were all ones that the rules had to leave open.

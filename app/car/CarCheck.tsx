@@ -118,6 +118,7 @@ export function CarCheck() {
   const verdict = facts && !loading ? judge(facts, report) : null;
   const several = readings.length > 1 && !loading;
   const differ = differences(readings);
+  const settled = differ.differences.filter(({ ruling }) => ruling).length;
   const answered = loading || report !== null || facts !== null;
   // Once there's an answer, what to do next matters more than the ways to look up another car.
   const choosing = !answered || way !== null || hash === "ways";
@@ -268,7 +269,7 @@ export function CarCheck() {
           {verdict && facts && <Score verdict={verdict} files={facts.files} />}
           <div className="folds">
             {several && facts && (
-              <Fold title="Where the readers differ" gist={differ.differences.length === 0 ? (differ.unseen > 0 ? "They agree on what they could all read" : "They agree") : `${differ.differences.length} ${differ.differences.length === 1 ? "thing" : "things"} to look at yourself`} open={differ.differences.length > 0}>
+              <Fold title="Where the readers differ" gist={differ.differences.length === 0 ? (differ.unseen > 0 ? "They agree on what they could all read" : "They agree") : `${differ.differences.length} ${differ.differences.length === 1 ? "thing" : "things"}, ${settled === 0 ? "to look at yourself" : `${settled} settled by the file's own words`}`} open={differ.differences.length > 0}>
                 <Differences {...differ} files={facts.files} />
               </Fold>
             )}

@@ -21,8 +21,8 @@ describe("what the readers disagree about", () => {
   test("a fact only one of them found", () => {
     expect(says(read("free", { titles: [{ kind: "salvage" }, { kind: "clean" }] }), read("ours", { titles: [{ kind: "clean" }] }))).toEqual([["Title", "Salvage title", null]]);
   });
-  test("a number they read differently", () => {
-    expect(says(read("free", { price: [{ dollars: 4800 }] }), read("ours", { price: [{ dollars: 48000 }] }))).toEqual([
+  test("numbers from different places", () => {
+    expect(says(read("free", { price: [{ dollars: 4800, quote: "Asking $4,800" }] }), read("ours", { price: [{ dollars: 48000, quote: "$48,000 when new" }] }))).toEqual([
       ["Asking price", "$4,800", null],
       ["Asking price", null, "$48,000"],
     ]);
@@ -35,6 +35,11 @@ describe("what the readers disagree about", () => {
   test("whether the same problem is urgent", () => {
     const worn = (urgent: boolean) => ({ problems: [{ part: "brakes", what: "Pads worn to 2 mm", urgent, quote: "Pads worn to 2 mm" }] });
     expect(says(read("own", worn(true)), read("ours", worn(false)))).toEqual([["Needs work", "Pads worn to 2 mm (urgent)", "Pads worn to 2 mm"]]);
+  });
+  test("different answers from the same words, side by side", () => {
+    const owners = (count: number) => ({ owners: [{ count, quote: "Number of owners: 2" }] });
+    expect(says(read("free", owners(3)), read("ours", owners(2)))).toEqual([["Owners on record", "3", "2"]]);
+    expect(says(read("free", owners(3)), read("own", owners(2)), read("ours", owners(2)))).toEqual([["Owners on record", "3", "2", "2"]]);
   });
   test("each of three readers, with the ones that agree", () => {
     const owners = { owners: [{ count: 2 }] };

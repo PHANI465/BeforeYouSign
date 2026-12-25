@@ -1,6 +1,7 @@
 import { shortDate } from "./dates.ts";
 import type { CheckedFacts } from "./facts.ts";
 import type { Source } from "./judge.ts";
+import { type Check, CHECKS } from "./settle.ts";
 import { inMiles } from "./suggest.ts";
 
 /** "free" is the site's own free AI, "own" is the one a visitor pays for with their key, and "ours" is this site's own model. */
@@ -15,9 +16,11 @@ export interface Reading {
 export interface Difference {
   about: string;
   answers: { reader: ReaderId; says: string | null; source: Source | null }[];
+  /** Which readers the file's own words back, worked out by simple rules without an AI. Null when the rules can't tell. */
+  ruling: { backs: ReaderId[]; why: string } | null;
 }
 
-type Item<Key extends Exclude<keyof CheckedFacts, "files" | "passedOver">> = CheckedFacts[Key][number];
+type Compared = keyof typeof CHECKS;
 interface Rule<T> {
   about: string;
   /** Whether two readers mean the same thing on the page. */
@@ -41,7 +44,7 @@ const TITLES = { clean: "Clean title", salvage: "Salvage title", rebuilt: "Rebui
 const WARRANTIES = { "as is": "Sold as is", "dealer warranty": "Dealer warranty", "factory warranty": "Factory warranty", "service contract": "Service contract", other: "Another warranty" };
 
 /** The facts that can change the answer. Every repair and every line of an ad would bury them, so those are left out. */
-const RULES: { [Key in Exclude<keyof CheckedFacts, "files" | "passedOver">]?: Rule<Item<Key>> } = {
+export const RULES: { [Key in Compared]: Rule<CheckedFacts[Key][number]> } = {
   vins: { about: "VIN", same: (a, b) => cleanVin(a) === cleanVin(b), say: ({ vin }) => vin },
   titles: { about: "Title", same: (a, b) => a.kind === b.kind, say: ({ kind }) => TITLES[kind] },
   accidents: {
@@ -63,35 +66,63 @@ const RULES: { [Key in Exclude<keyof CheckedFacts, "files" | "passedOver">]?: Ru
   price: { about: "Asking price", same: (a, b) => a.dollars === b.dollars, say: (item) => dollars(item.dollars) },
 };
 
+/** Puts two answers side by side when different readers took them from the same words, such as "3 owners" and "2 owners". */
+function joined(groups: Map<ReaderId, Source>[]): Map<ReaderId, Source>[] {
+  const done: Map<ReaderId, Source>[] = [];
+  for (const group of groups) {
+    const other = done.find((one) => ![...group.keys()].some((reader) => one.has(reader)) && [...group.values()].some((a) => [...one.values()].some((b) => sameWords(a, b))));
+    if (other) for (const [reader, item] of group) other.set(reader, item);
+    else done.push(new Map(group));
+  }
+  return done;
+}
+
+/** Weighs each reader's answer against the words it points to. A reader that found nothing is only right if every other answer is wrong. */
+function rule<T extends Source>(answers: Map<ReaderId, T>, able: ReaderId[], check: (item: T) => Check, agree: (a: T, b: T) => boolean): Difference["ruling"] {
+  const checks = [...answers].map(([reader, item]) => ({ reader, item, check: check(item) }));
+  const backed = checks.filter(({ check }) => check?.backs);
+  if (backed.length > 0) {
+    // An answer that nothing speaks against could still be the right one.
+    const standing = checks.filter(({ check }) => check?.backs !== false);
+    if (!standing.every((one) => standing.every((other) => agree(one.item, other.item)))) return null;
+    return { backs: standing.map(({ reader }) => reader), why: backed[0]!.check!.why };
+  }
+  if (!checks.every(({ check }) => check)) return null;
+  return { backs: able.filter((reader) => !answers.has(reader)), why: checks[0]!.check!.why };
+}
+
 /** Where readers of the same files disagree. What one of them couldn't see isn't a disagreement, so those are only counted. */
 export function differences(readings: Reading[]): { differences: Difference[]; unseen: number } {
   const found: Difference[] = [];
   let unseen = 0;
   if (readings.length < 2) return { differences: found, unseen };
-  for (const [key, rule] of Object.entries(RULES) as [Exclude<keyof CheckedFacts, "files" | "passedOver">, Rule<Source>][]) {
+  for (const [key, { about, same, say, agree = () => true }] of Object.entries(RULES) as [Compared, Rule<Source>][]) {
     const groups: Map<ReaderId, Source>[] = [];
     for (const { reader, facts } of readings) {
       for (const item of facts[key] as Source[]) {
         // Words that aren't in the file don't count as something the reader found.
         if (item.proof === "missing") continue;
-        const group = groups.find((answers) => [...answers.values()].some((other) => rule.same(other, item)));
+        const group = groups.find((answers) => [...answers.values()].some((other) => same(other, item)));
         if (!group) groups.push(new Map([[reader, item]]));
         else if (!group.has(reader)) group.set(reader, item);
       }
     }
-    for (const group of groups) {
+    for (const group of joined(groups)) {
       const items = [...group.values()];
       const picture = items.every(({ proof }) => proof === "picture");
       const able = readings.filter(({ reader }) => group.has(reader) || !(picture && reader === "ours"));
       if (able.length < readings.length) unseen++;
-      const agreed = items.every((one) => items.every((other) => rule.agree?.(one, other) ?? true));
+      const alike = (one: Source, other: Source) => agree(one, other) && groups.some((group) => [one, other].every((item) => [...group.values()].includes(item)));
+      const agreed = items.every((one) => items.every((other) => alike(one, other)));
       if (able.every(({ reader }) => group.has(reader)) && agreed) continue;
       found.push({
-        about: rule.about,
+        about,
         answers: able.map(({ reader }) => {
           const item = group.get(reader) ?? null;
-          return { reader, says: item && rule.say(item), source: item && { file: item.file, page: item.page, quote: item.quote, proof: item.proof } };
+          return { reader, says: item && say(item), source: item && { file: item.file, page: item.page, quote: item.quote, proof: item.proof } };
         }),
+        // Nobody has checked what a picture says, so its words prove nothing. A VIN can prove itself.
+        ruling: rule(group, able.map(({ reader }) => reader), (item) => (item.proof === "picture" && key !== "vins" ? null : (CHECKS[key] as (item: Source) => Check)(item)), alike),
       });
     }
   }
