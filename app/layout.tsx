@@ -2,9 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { Besley, Public_Sans } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ABOUT, CODE, MORE, type Page, SITE, TOOLS } from "../src/site/links.ts";
+import { ABOUT, ASKED, CODE, type Page, SITE, START, TOOLS } from "../src/site/links.ts";
 import "./globals.css";
 import { Nav } from "./Nav.tsx";
+import { Skip } from "./Skip.tsx";
 
 const besley = Besley({ subsets: ["latin"], variable: "--font-besley" });
 const publicSans = Public_Sans({ subsets: ["latin"], variable: "--font-public-sans" });
@@ -24,9 +25,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${besley.variable} ${publicSans.variable}`}>
       <body>
-        <a href="#content" className="skip">
-          Skip to the page
-        </a>
+        <Skip />
         <header className="site-header">
           <Link href="/" className="wordmark">
             BeforeYouSign
@@ -38,8 +37,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         </main>
         <footer className="site-footer">
           <div className="footer-lists">
-            <FooterList title="Before you buy" pages={[MORE[0]!, ...TOOLS]} />
-            <FooterList title="About the site" pages={[...ABOUT, MORE[1]!]} />
+            <FooterList title="Before you buy" pages={[START, ...TOOLS]} />
+            <FooterList title="About the site" pages={[...ABOUT, ASKED]} />
             <div>
               <h2>Get in touch</h2>
               <ul>

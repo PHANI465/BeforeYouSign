@@ -83,6 +83,13 @@ export function CarCheck() {
     });
   }, [hash]);
 
+  function leaveExample() {
+    setReadings([]);
+    setReport(null);
+    setVin("");
+    setMiles("");
+  }
+
   async function look(vinText: string, milesText: string) {
     const distance = readNumber(milesText.replace(/\s*(mi|miles)$/i, ""));
     const check = checkVin(vinText);
@@ -150,12 +157,15 @@ export function CarCheck() {
 
   return (
     <>
-      <div className="desk">
+      <div className={answered ? "desk" : "desk with-aside"}>
         {answered ? <h1 ref={top}>{report ? nameOf(report) : facts ? "What the files say" : "One moment"}</h1> : <h1 className="ask">How do you want to check the car?</h1>}
         {!answered && <p className="ask-help">Any one of these is enough. It's free, and you'll get three things to do first.</p>}
         {facts && facts === example && (
           <p className="made-up">
-            <strong>An example.</strong> This car, its ad and its papers were made up to test the site. <a href="#ways">Check your own car</a>
+            <strong>An example.</strong> This car, its ad and its papers were made up to test the site.{" "}
+            <a href="#ways" onClick={leaveExample}>
+              Check your own car
+            </a>
           </p>
         )}
         <div className={answered ? "answer car-answer" : undefined} aria-live="polite">
@@ -289,6 +299,18 @@ export function CarCheck() {
         <p className="privacy" hidden={!choosing}>
           The VIN is sent to NHTSA, the US road safety agency, to look the car up. This site doesn't save it.
         </p>
+        {!answered && (
+          <aside className="sheet copy-2" aria-labelledby="you-get">
+            <h2 id="you-get">What you'll get</h2>
+            <ul className="plain-list">
+              <li>Three things to do first</li>
+              <li>The model's recalls, and a link to check this exact car</li>
+              <li>What owners complained about, and at how many miles</li>
+              <li>Questions for the seller and a mechanic, to print or save</li>
+              <li>If you add papers: what doesn't match, and the words that show it</li>
+            </ul>
+          </aside>
+        )}
       </div>
       {(report || facts) && (
         <div className="details" id="details">

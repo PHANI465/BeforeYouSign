@@ -40,7 +40,7 @@ export const QUESTIONS: Question[] = [
     ask: "What happens to the papers I add?",
     answer: [
       "This site doesn't save them. Before you send anything, you choose who reads it. The reader on your own device never sends your files anywhere.",
-      "The other readers are AI services: GPT-5.2, made by OpenAI, or Claude, made by Anthropic, if you use your own key. They get your files to read them, and normally delete them within 30 days.",
+      "The other readers are AI services: GPT-5.2, made by OpenAI, or Claude, made by Anthropic, if you use your own key. They get your files to read them, and normally delete them within 30 days. If readers disagree, you can press a button to send only the pages in question to one more AI, Mistral. It works the same way.",
     ],
     link: { href: "/how-it-works#papers", label: "How papers are read" },
   },
@@ -48,13 +48,13 @@ export const QUESTIONS: Question[] = [
     id: "ai-mistakes",
     ask: "Can the AI get it wrong?",
     answer: [
-      "Yes, it can miss something or misread a blurry photo. So every fact comes with the words it was taken from, and the site checks that those words are really in your file. When they aren't, it says so and doesn't count them.",
+      "Yes, it can miss something or misread a blurry photo. So every fact comes with the words it was taken from, and the site checks that those words are really in your file. When they aren't, it says so and doesn't count them. Words in a photo can't be checked that way, so you're asked to look yourself.",
       "The AI only copies out facts. Fixed rules decide what they mean, so the same facts always give the same answer.",
     ],
     link: { href: "/how-it-works#tested", label: "What was tested, and what wasn't" },
   },
   {
-    id: "mechanic",
+    id: "still-need-a-mechanic",
     ask: "Do I still need a mechanic, or a history report?",
     answer: [
       "Yes to a mechanic. No website can see a cracked frame or hear a worn engine. Pay someone who doesn't work for the seller to look at the car before you pay for it.",

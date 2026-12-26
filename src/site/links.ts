@@ -27,8 +27,8 @@ export const ABOUT: Page[] = [
   { href: "/about", label: "About", note: "Why this exists and who made it" },
 ];
 
-/** In the footer and on other pages, but not in the menu, to keep that short. */
-export const MORE: Page[] = [
-  { href: "/start", label: "Help me start", note: "A few taps, then three things to do" },
-  { href: "/questions", label: "Common questions", note: "Cost, privacy and what it can't do" },
-];
+/** These two are in the phone menu and the footer, but not in the row of links on a wide screen, to keep that short. */
+export const START: Page = { href: "/start", label: "Help me start", note: "A few taps, then three things to do" };
+export const ASKED: Page = { href: "/questions", label: "Common questions", note: "Cost, privacy and what it can't do" };
+
+export const PAGES: Page[] = [START, ...TOOLS, ...ABOUT, ASKED];

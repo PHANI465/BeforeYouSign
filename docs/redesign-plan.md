@@ -1,5 +1,7 @@
 # Redesign plan: the first visit
 
+*This is the plan as it was made. [The review](first-visit-review.md) says how it turned out.*
+
 Written before any code changed, after reading the whole codebase and looking at every page at desktop and phone sizes.
 
 ## Who it's for

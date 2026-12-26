@@ -1859,6 +1859,19 @@ a.primary,
   }
 }
 
+/* Links that stand alone are easier to tap than ones in a sentence. */
+.why > div > a,
+.trust > a,
+.band-head a,
+.contrast figcaption a {
+  display: inline-block;
+  padding-block: 0.5rem;
+}
+
+.contrast figcaption a {
+  margin-block: -0.5rem;
+}
+
 .trust + .band {
   padding-top: 0;
 }
@@ -1872,7 +1885,8 @@ a.primary,
   margin-bottom: 1.5rem;
 }
 
-.fold > summary h3 {
+.fold > summary h3,
+.reading .fold > summary h2 {
   font: 700 1.1875rem/1.35 var(--display);
 }
 
@@ -2011,6 +2025,30 @@ blockquote footer {
   margin-top: 0;
 }
 
+.with-aside aside {
+  max-width: 40rem;
+  margin-top: 2rem;
+}
+
+.with-aside aside ul {
+  margin-top: 0.6rem;
+  font-size: 1rem;
+}
+
+@media (min-width: 78rem) {
+  .with-aside {
+    position: relative;
+    padding-right: calc(var(--gutter) + 26rem);
+  }
+  .with-aside aside {
+    position: absolute;
+    top: clamp(0.75rem, 2.5vw, 1.75rem);
+    right: var(--gutter);
+    width: 23rem;
+    margin: 0;
+  }
+}
+
 /* Says that what's on screen is an example */
 .made-up {
   max-width: 46rem;
@@ -2135,6 +2173,7 @@ main:has(> .desk:last-child) + .site-footer {
   .car-sheets,
   .options,
   .steps-done,
+  .with-aside aside,
   .start-over,
   .examples,
   .add-sheet,
@@ -2196,7 +2235,27 @@ main:has(> .desk:last-child) + .site-footer {
     border: 0;
     background: none;
   }
-  .fold > summary::before {
+  .fold > summary {
+    display: block;
+  }
+  .fold > summary::before,
+  .fold[open] > summary::before {
     content: none;
+  }
+  .fold::details-content {
+    content-visibility: visible;
+  }
+  .fold > :not(summary) {
+    margin-left: 0;
+  }
+  .site-header {
+    box-shadow: none;
+  }
+  .contrast figcaption {
+    color: var(--ink);
+  }
+  .actions,
+  .help {
+    display: none;
   }
 }

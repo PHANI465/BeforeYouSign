@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ABOUT, MORE, TOOLS } from "../src/site/links.ts";
+import { ASKED, PAGES, START } from "../src/site/links.ts";
 
 /** A row of links where there's room. On a phone, a Menu button opens the same links with a line about each. */
 export function Nav() {
@@ -29,8 +29,8 @@ export function Nav() {
       </button>
       <nav id="site-menu" aria-label="Main" data-open={open || undefined}>
         <ul>
-          {[...TOOLS, ...ABOUT, ...MORE].map(({ href, label, note }, i) => (
-            <li key={href} className={i >= TOOLS.length + ABOUT.length ? "menu-only" : undefined}>
+          {PAGES.map(({ href, label, note }) => (
+            <li key={href} className={href === START.href || href === ASKED.href ? "menu-only" : undefined}>
               {/* Tapping the page you're on closes the menu too. */}
               <Link href={href} aria-current={path === href ? "page" : undefined} onClick={() => setOpen(false)}>
                 {label}
