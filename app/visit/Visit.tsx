@@ -11,6 +11,7 @@ const ANSWERS: [Seen, string][] = [
   ["unsure", "Can't tell"],
 ];
 const KEPT = "visit";
+const CHECKS = VISIT.reduce((sum, { checks }) => sum + checks.length, 0);
 
 export function Visit() {
   const [answers, setAnswers] = useState<Record<string, Seen | undefined>>({});
@@ -47,9 +48,12 @@ export function Visit() {
   const now = VISIT[part];
   return (
     <div className="desk visit">
-      <h1 className="ask" ref={top} tabIndex={-1}>
-        {now ? now.title : "What to ask now"}
-      </h1>
+      <h1 className="ask">What to check when you see the car</h1>
+      {part === 0 && (
+        <p className="ask-help">
+          {CHECKS} things that anyone can see, hear or smell. Tap an answer for each, and you'll get a list of what to ask the seller and a mechanic.
+        </p>
+      )}
       <ol className="steps-done" aria-label="Parts of the checklist">
         {[...VISIT.map(({ title }) => title), "Result"].map((title, i) => (
           <li key={title}>
@@ -59,6 +63,14 @@ export function Visit() {
           </li>
         ))}
       </ol>
+      <h2 className="part-now" ref={top} tabIndex={-1}>
+        {now ? now.title : "What to ask now"}
+        {now && (
+          <span>
+            Part {part + 1} of {VISIT.length}
+          </span>
+        )}
+      </h2>
       {now ? (
         <>
           {now.tip && <p className="ask-help">{now.tip}</p>}
@@ -123,7 +135,7 @@ function Result({ answers, onAgain }: { answers: Record<string, Seen | undefined
         ([title, items]) =>
           items.length > 0 && (
             <section key={title}>
-              <h2>{title}</h2>
+              <h3>{title}</h3>
               <ul className="plain-list">
                 {items.map((item) => (
                   <li key={item}>

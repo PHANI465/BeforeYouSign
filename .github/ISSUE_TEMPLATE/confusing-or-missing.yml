@@ -1,0 +1,16 @@
+name: Something is confusing or missing
+description: A word you didn't understand, or help you wanted and didn't find
+body:
+  - type: markdown
+    attributes:
+      value: Anyone can read this. Please leave out names, phone numbers, the VIN and anything from the seller's papers.
+  - type: textarea
+    id: trying
+    attributes:
+      label: What were you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: lost
+    attributes:
+      label: Where did the site lose you, or what was missing?

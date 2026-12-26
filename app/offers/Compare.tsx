@@ -38,17 +38,26 @@ export function Compare() {
     <>
       <div className="desk">
         <h1>Which offer costs you less?</h1>
+        {example !== null && (
+          <p className="made-up">
+            <strong>An example.</strong> Put in the offers you got, and the answer changes as you type.{" "}
+            <button type="button" onClick={() => load(null)}>
+              Enter my own offers
+            </button>
+          </p>
+        )}
         <Answer verdict={verdict} offers={offers} rows={rows} />
 
-        <div className="examples" role="group" aria-label="Examples">
+        <div className="examples" role="group" aria-label="Your own offers, or an example">
+          <button type="button" aria-pressed={example === null} onClick={() => load(null)}>
+            My own offers
+          </button>
+          <span>Examples:</span>
           {EXAMPLES.map(({ label }, index) => (
             <button key={label} type="button" aria-pressed={example === index} onClick={() => load(index)}>
               {label}
             </button>
           ))}
-          <button type="button" aria-pressed={example === null} onClick={() => load(null)}>
-            Enter my own offers
-          </button>
         </div>
 
         <div className="sheets">

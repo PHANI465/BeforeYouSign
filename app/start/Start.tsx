@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { ANSWERS, ASKS, FIRST, type Todo } from "../src/guide/start.ts";
-import { Plain } from "./Word.tsx";
+import { ANSWERS, ASKS, FIRST, type Todo } from "../../src/guide/start.ts";
+import { Plain } from "../Word.tsx";
 
 const onHash = (changed: () => void) => {
   addEventListener("hashchange", changed);
@@ -54,8 +54,8 @@ export function Start() {
       )}
       {at === FIRST ? (
         <p className="start-over">
+          <Link href="/car">Skip this and check a car</Link>
           <Link href="/words">What does a car word mean?</Link>
-          <Link href="/car">Look up a car now</Link>
         </p>
       ) : (
         <p className="start-over">

@@ -13,7 +13,7 @@ import { differences, type ReaderId, type Reading } from "../../src/files/differ
 import { judge } from "../../src/files/judge.ts";
 import { suggestLookup } from "../../src/files/suggest.ts";
 import { readNumber } from "../../src/offers/form.ts";
-import { Steps, useHash } from "../Start.tsx";
+import { Steps, useHash } from "../start/Start.tsx";
 import { Plain, Word } from "../Word.tsx";
 import { Answers, Differences } from "./Answers.tsx";
 import type { Second } from "./askSecond.ts";
@@ -49,6 +49,7 @@ export function CarCheck() {
   const [shown, setShown] = useState<ReaderId>("free");
   const [files, setFiles] = useState<File[]>([]);
   const [second, setSecond] = useState<Second>(null);
+  const [example, setExample] = useState<CheckedFacts | null>(null);
   const reading = readings.find(({ reader }) => reader === shown) ?? readings[0];
   const facts = reading?.facts ?? null;
   const unread = facts?.files.filter(({ problem }) => problem).map(({ name }) => name) ?? [];
@@ -65,6 +66,23 @@ export function CarCheck() {
     top.current?.scrollIntoView({ block: "nearest" });
   }, [readings, report, loading]);
 
+  // "/car#example" shows a made-up car whose papers were read before, so it costs nothing and sends no files.
+  useEffect(() => {
+    if (hash !== "example") return;
+    void import("../../src/site/example.ts").then(({ EXAMPLE }) => {
+      setVin(EXAMPLE.vin);
+      setMiles(EXAMPLE.miles);
+      void look(EXAMPLE.vin, EXAMPLE.miles);
+      setExample(EXAMPLE.facts);
+      setReadings([{ reader: "free", facts: EXAMPLE.facts }]);
+      setShown("free");
+      setFiles([]);
+      setSecond(null);
+      // Takes the place of "#example", so the back button doesn't open it again.
+      location.replace("#answer");
+    });
+  }, [hash]);
+
   async function look(vinText: string, milesText: string) {
     const distance = readNumber(milesText.replace(/\s*(mi|miles)$/i, ""));
     const check = checkVin(vinText);
@@ -78,6 +96,8 @@ export function CarCheck() {
     const request = ++latest.current;
     setProblem(null);
     setReport(null);
+    // The made-up car's papers have nothing to do with the next car.
+    if (example) setReadings((read) => read.filter(({ facts }) => facts !== example));
     setLoading(true);
     let result: Lookup;
     try {
@@ -132,6 +152,12 @@ export function CarCheck() {
     <>
       <div className="desk">
         {answered ? <h1 ref={top}>{report ? nameOf(report) : facts ? "What the files say" : "One moment"}</h1> : <h1 className="ask">How do you want to check the car?</h1>}
+        {!answered && <p className="ask-help">Any one of these is enough. It's free, and you'll get three things to do first.</p>}
+        {facts && facts === example && (
+          <p className="made-up">
+            <strong>An example.</strong> This car, its ad and its papers were made up to test the site. <a href="#ways">Check your own car</a>
+          </p>
+        )}
         <div className={answered ? "answer car-answer" : undefined} aria-live="polite">
           {answered && <p className="answer-main">{loading ? "Looking it up…" : verdict ? `${verdict.label}.` : headline(report!)}</p>}
           {verdict && facts && (
@@ -243,6 +269,7 @@ export function CarCheck() {
 
         <div className="examples" role="group" aria-label="Examples" hidden={!choosing}>
           <span>Just looking? See an example:</span>
+          <a href="#example">A car whose papers don't match its ad</a>
           {EXAMPLES.map((example) => (
             <button
               key={example.vin}

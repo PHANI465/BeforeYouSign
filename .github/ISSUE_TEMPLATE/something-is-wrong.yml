@@ -1,0 +1,23 @@
+name: Something is wrong
+description: A wrong fact, a broken page, or a recall it missed
+body:
+  - type: markdown
+    attributes:
+      value: Anyone can read this. Please leave out names, phone numbers, the VIN and anything from the seller's papers.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What did the site show, and what should it have shown?
+    validations:
+      required: true
+  - type: input
+    id: car
+    attributes:
+      label: Which car, if it's about one?
+      placeholder: Make, year and model, such as a 2015 Honda Civic
+  - type: input
+    id: device
+    attributes:
+      label: What were you using?
+      placeholder: Such as an iPhone with Safari, or a laptop with Chrome
