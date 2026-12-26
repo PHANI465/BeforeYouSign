@@ -80,12 +80,15 @@ function Hero() {
               <p>
                 <span className="visually-hidden">The ad says: </span>
                 <span className="said">
-                  “{before}
-                  <span className="claim">
-                    {claim}”
-                    <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
-                      <path d="M1 4C18 1.5 34 5.5 52 3S84 2 99 4" />
-                    </svg>
+                  {before && `“${before}`}
+                  <span className="whole">
+                    {!before && "“"}
+                    <span className="claim">
+                      {claim}”
+                      <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+                        <path d="M1 4C18 1.5 34 5.5 52 3S84 2 99 4" />
+                      </svg>
+                    </span>
                   </span>
                 </span>
               </p>

@@ -1535,7 +1535,7 @@ a.primary,
 }
 
 .said {
-  font: 500 1.1875rem/1.35 var(--display);
+  font: 500 clamp(1rem, 5.2vw, 1.1875rem) / 1.35 var(--display);
 }
 
 .contrast strong:not(.flag) {
@@ -1548,10 +1548,13 @@ a.primary,
   font-size: 0.875rem;
 }
 
+.whole {
+  white-space: nowrap;
+}
+
 .claim {
   position: relative;
   display: inline-block;
-  white-space: nowrap;
 }
 
 .claim svg {
@@ -1614,7 +1617,7 @@ a.primary,
   .contrast-heads,
   .contrast li {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
   }
   .contrast-heads span {
     padding: 0.8rem 1.25rem 0.5rem;
@@ -1655,6 +1658,9 @@ a.primary,
   .contrast {
     max-width: none;
     margin-top: 0;
+  }
+  .said {
+    font-size: 1.125rem;
   }
 }
 
