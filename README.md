@@ -2,6 +2,8 @@
 
 **Find the problems in a used car before you pay.** A free guide for people who don't know about cars. It compares what the seller says with the records, shows you what to look at, and gives you the questions to ask.
 
+![The home page: an ad's claims next to what the car's papers say, with a red flag reading Serious problems found](docs/images/home.png)
+
 **Try it:** https://beforeyousign-omega.vercel.app
 
 1. **Help me start.** Two or three questions with options to tap, ending in three things to do next.
