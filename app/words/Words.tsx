@@ -17,6 +17,7 @@ export function Words() {
     <>
       <div className="desk">
         <h1 className="ask">Which word do you want explained?</h1>
+        <p className="ask-help">{LIST.length} words that sellers and lenders use, in plain English, with why each one matters to you.</p>
         <div className="sheet copy-1 find-word">
           <div className="box">
             <label htmlFor="word">Type part of it, or scroll down to see them all</label>

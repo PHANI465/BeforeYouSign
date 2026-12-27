@@ -1,14 +1,18 @@
 # BeforeYouSign
 
-A free guide for people buying a used car who don't know about cars. Tap an answer to each question, and get the first three things to do.
+**Find the problems in a used car before you pay.** A free guide for people who don't know about cars. It compares what the seller says with the records, shows you what to look at, and gives you the questions to ask.
+
+![The home page: an ad's claims next to what the car's papers say, with a red flag reading Serious problems found](docs/images/home.png)
 
 **Try it:** https://beforeyousign-omega.vercel.app
 
-1. **Start.** Two or three questions with options to tap, ending in three things to do next.
-2. **Check a car.** Look up its recalls, complaints and crash ratings by make, year and model or by VIN, or have an AI read the seller's papers.
-3. **Checklist.** What to look at, listen for and smell when you see the car. It ends with what to ask the seller and a mechanic.
-4. **Payments.** See what a loan, lease or payment plan really costs, and which offer costs less.
+1. **Help me start.** Two or three questions with options to tap, ending in three things to do next.
+2. **Check a car.** Look up its recalls, complaints and crash ratings by make, year and model or by VIN, or have an AI read the seller's papers. [This example](https://beforeyousign-omega.vercel.app/car#example) shows a made-up car whose papers don't match its ad.
+3. **Viewing checklist.** What to look at, listen for and smell when you see the car. It ends with what to ask the seller and a mechanic.
+4. **Compare payments.** See what a loan, lease or payment plan really costs, and which offer costs less.
 5. **Car words.** What words such as VIN, title, lien and APR mean. They can also be tapped wherever they appear.
+
+The site also says [how it works and what was tested](https://beforeyousign-omega.vercel.app/how-it-works), [why it was made](https://beforeyousign-omega.vercel.app/about), and [what people ask first](https://beforeyousign-omega.vercel.app/questions).
 
 It shows the math and what to ask. It doesn't tell you what to sign, and it isn't financial or legal advice.
 
@@ -71,7 +75,7 @@ A crash counts as severe when its record says the airbags went off or the car wa
 
 ## What isn't known yet
 
-No real beginner has tried the questions on the start page yet. Three versions were compared by having AI testers play 24 made-up buyers, without seeing where each option leads. The best parts became one version, which was then tried on people the first round didn't have. That found missing advice, such as a warning about wire transfers. In the last round, the pages fully helped 12 of 23 made-up people, partly helped 10, and failed 1. The gaps it found were then fixed, but not tested again. None of this can show how real people will do.
+No real beginner has tried the questions on the Help me start page yet. Three versions were compared by having AI testers play 24 made-up buyers, without seeing where each option leads. The best parts became one version, which was then tried on people the first round didn't have. That found missing advice, such as a warning about wire transfers. In the last round, the pages fully helped 12 of 23 made-up people, partly helped 10, and failed 1. The gaps it found were then fixed, but not tested again. None of this can show how real people will do.
 
 How often any of the readers gets real files right hasn't been measured yet. No real history report, title or repair bill was used to train or test our own reader, because there's no open collection of them. On December 24, 2026, GPT-5.2 read the four made-up cars in `samples/` once each. It found everything on their answer lists, made nothing up, and ignored the instructions hidden in one listing. One car has a 13-page report with 46 visits, and it caught the mileage going down on page 8. It didn't say how bad two of the crashes were, which the scoring rules now cover.
 
@@ -80,6 +84,10 @@ It also read a made-up title photo that was blurred on purpose. It got the VIN a
 Four made-up cars are too few to show how often it's right. Claude hasn't been tried on them.
 
 Those four readings are kept in `test/readings/`, so changes to the scoring are tested against what the AI really returned. The files in `samples/` are made up, and each folder's `expected.json` holds the right answers for that test.
+
+## How it's built
+
+[docs/architecture.md](docs/architecture.md) explains the parts, the tools and the reasons behind the main decisions. [docs/redesign-plan.md](docs/redesign-plan.md) and [docs/first-visit-review.md](docs/first-visit-review.md) cover the redesign for first-time visitors.
 
 ## Run it
 
